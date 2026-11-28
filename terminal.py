@@ -355,7 +355,11 @@ def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
         out(f"File or folder {old_name} not found.")
         raise StopExecution
 
-    conflict = get(content.path.removesuffix(content.name) + new_name, File | Folder)
+    conflict = get(
+        content.path.removesuffix(content.name) + new_name,
+        File | Folder,
+        bypass_access=True,
+    )
     if conflict is not None:
         out(f"A file or folder with name {new_name} already exists.")
         raise StopExecution
