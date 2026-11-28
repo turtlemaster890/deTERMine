@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, TypeVar, overload
 
@@ -6,10 +7,29 @@ from Internals import AccessBuilder, File, Folder
 
 running: bool = True
 
-prev_superuser: bool = False
+# prev_superuser: bool = False
 superuser: bool = False
+elevation_depth: int = 0
 
-superuser_lambda: Callable[[], bool] = lambda: superuser
+
+def is_superuser() -> bool:
+    return superuser or elevation_depth > 0
+
+
+# superuser_lambda: Callable[[], bool] = lambda: superuser
+
+
+@contextmanager
+def elevated(active: bool = True):
+    global elevation_depth
+    if not active:
+        yield
+        return
+    elevation_depth += 1
+    try:
+        yield
+    finally:
+        elevation_depth -= 1
 
 
 def access(condition: Callable[[], bool]):
@@ -27,7 +47,7 @@ def access(condition: Callable[[], bool]):
 
 def combine_access(condition: Callable[[], bool]) -> Callable[[], bool]:
     def combined_condition() -> bool:
-        return superuser or condition()
+        return is_superuser() or condition()
 
     return combined_condition
 
@@ -134,7 +154,7 @@ root: Folder = Folder(
                         File(
                             "list.ex",
                             ["ls"],
-                            access=AccessBuilder.read_only(superuser_lambda),
+                            access=AccessBuilder.read_only(is_superuser),
                         ),
                         File(
                             "cleanup.ex",
@@ -142,7 +162,7 @@ root: Folder = Folder(
                                 "rn /Downloads/finances _rm",
                                 "lock /Downloads/_rm jace_123",
                             ],
-                            access=AccessBuilder.read_only(superuser_lambda),
+                            access=AccessBuilder.read_only(is_superuser),
                         ),
                     ],
                 ),
@@ -156,10 +176,10 @@ root: Folder = Folder(
                                 "Space exploration: $5000",
                                 "Bribes: $10000",
                             ],
-                            access=AccessBuilder.read_only(superuser_lambda),
+                            access=AccessBuilder.read_only(is_superuser),
                         )
                     ],
-                    access=AccessBuilder.no_access(superuser_lambda),
+                    access=AccessBuilder.no_access(is_superuser),
                     data={"password": "jace_123"},
                 ),
             ],
@@ -172,7 +192,7 @@ root: Folder = Folder(
                     ["Another file."],
                     access=AccessBuilder.default()
                     .read(combine_access(lambda: input("Enter password: ") == "12345"))
-                    .write(lambda: superuser),
+                    .write(is_superuser),
                 )
             ],
         ),
@@ -490,7 +510,7 @@ def filter_output(
 
 
 @cmd("mk", "Create a new file", "mk <file_name>")
-@access(superuser_lambda)
+@access(is_superuser)
 def create_file(
     args: list[str],
     out: Callable[[str], Any],
@@ -518,7 +538,7 @@ def create_file(
 
 
 @cmd("mkdir", "Create a new folder", "mkdir <folder_name>")
-@access(superuser_lambda)
+@access(is_superuser)
 def create_folder(
     args: list[str],
     out: Callable[[str], Any],
@@ -550,12 +570,11 @@ def create_folder(
 def toggle_superuser(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
-    global superuser, prev_superuser
+    global superuser
     if not superuser and input("Enter superuser password: ") != "root":
         out("Incorrect password.")
         raise StopExecution
     superuser = not superuser
-    prev_superuser = superuser
     out(f"Superuser mode {'enabled' if superuser else 'disabled'}.")
 
 
@@ -565,11 +584,8 @@ def sudo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     if len(args) < 1:
         out("Missing command.")
         raise StopExecution
-    global superuser
-    global prev_superuser
-    prev_superuser = superuser
-    superuser = True
-    _run_command(args[0], args[1:], out, piped)
+    with elevated():
+        _run_command(args[0], args[1:], out, piped)
 
 
 notes: list[str] = []
@@ -595,7 +611,7 @@ def list_notes(
 
 
 @cmd("lock", "Lock a file or folder", "lock <name> [password]")
-@access(superuser_lambda)
+@access(is_superuser)
 def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) < 1:
         out("Missing name.")
@@ -613,7 +629,7 @@ def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
         out(f"File or folder {name} is already locked.")
         raise StopExecution
 
-    content.access.view(superuser_lambda)
+    content.access.view(is_superuser)
     content.data["password"] = password or input("Enter password to lock: ")
 
 
@@ -882,7 +898,6 @@ def _run_command(
 def run_commands(parsed_commands: list[ParsedCommand]):
     output_buffer: list[str] = []
     input_buffer: list[str] = []
-    global superuser
     try:
         for cmd in parsed_commands:
             if cmd.is_piped:
@@ -918,8 +933,6 @@ def run_commands(parsed_commands: list[ParsedCommand]):
             print(line)
     except (ValueError, PermissionError) as e:
         print(e)
-    finally:
-        superuser = prev_superuser
 
 
 def run_terminal():
