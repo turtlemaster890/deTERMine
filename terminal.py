@@ -146,22 +146,22 @@ root: Folder = Folder(
                         ),
                     ],
                 ),
-                # Folder(
-                #     "_rm",
-                #     [
-                #         File(
-                #             "budget.txt",
-                #             [
-                #                 "Neurological research: $1000",
-                #                 "Space exploration: $5000",
-                #                 "Bribes: $10000",
-                #             ],
-                #             access=AccessBuilder.read_only(superuser_lambda),
-                #         )
-                #     ],
-                #     access=AccessBuilder.no_access(superuser_lambda),
-                #     data={"password": "jace_123"},
-                # ),
+                Folder(
+                    "_rm",
+                    [
+                        File(
+                            "budget.txt",
+                            [
+                                "Neurological research: $1000",
+                                "Space exploration: $5000",
+                                "Bribes: $10000",
+                            ],
+                            access=AccessBuilder.read_only(superuser_lambda),
+                        )
+                    ],
+                    access=AccessBuilder.no_access(superuser_lambda),
+                    data={"password": "jace_123"},
+                ),
             ],
         ),
         Folder(
@@ -370,7 +370,7 @@ def execute_file(
 @cmd("echo", "Print a message to the output buffer", "echo <message>")
 def echo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if piped:
-        message = piped[0]
+        message = " ".join(piped)
     else:
         if len(args) < 1:
             out("Missing message.")
@@ -476,7 +476,7 @@ def filter_output(
     #     out("Missing keyword.")
     #     raise StopExecution
 
-    flags, flag_values, positional_args = parse_args(args, {f"exact", "e"})
+    flags, flag_values, positional_args = parse_args(args, {"exact", "e"})
 
     keyword = " ".join(positional_args) if positional_args else ""
     if has_flag(flags, {"exact", "e"}):
@@ -643,6 +643,21 @@ def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     content.access = content.access.view(lambda: True)
 
 
+@cmd("for", "Run a command for each line of input", "for <command>")
+def for_each_line(
+    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+):
+    if len(args) < 1:
+        out("Missing command.")
+        raise StopExecution
+
+    command = args[0]
+    args = args[1:]
+
+    for line in piped or []:
+        _run_command(command, args, out, [line])
+
+
 @cmd("help", "Show this help message", "help [command]")
 def help(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) > 0:
@@ -747,7 +762,7 @@ def parse_commands(commands: str) -> list[ParsedCommand]:
 
         if char == "|" and not in_string:
             if output_file is not None:
-                print(f"Error: Cannot pipe after redirecting output to a file.")
+                print("Error: Cannot pipe after redirecting output to a file.")
                 return []
             if current_arg:
                 current_args.append(current_arg)

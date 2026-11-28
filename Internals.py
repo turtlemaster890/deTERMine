@@ -1,5 +1,7 @@
 from __future__ import annotations
-from typing import Any, Callable, Self
+
+from collections.abc import Callable
+from typing import Any, Self
 
 
 class AccessBuilder:
@@ -102,14 +104,14 @@ class File:
         if self.access._read():
             return self._content
         else:
-            raise PermissionError(f"Access denied.")
+            raise PermissionError("Access denied.")
 
     @content.setter
     def content(self, new_content: list[str]):
         if self.access._write():
             self._content = new_content
         else:
-            raise PermissionError(f"Access denied.")
+            raise PermissionError("Access denied.")
 
 
 class Folder:
@@ -210,10 +212,14 @@ class Folder:
             # parts = parts[1:]
             current_folder = root
             parts = parts[1:]
+            # print(parts)
 
         for part in parts:
             # if self.matches(part):
             #     continue
+
+            if part == "":
+                continue
 
             if part == ".":
                 continue
