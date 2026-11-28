@@ -11,9 +11,18 @@ running: bool = True
 superuser: bool = False
 elevation_depth: int = 0
 
+current_user: str = "temp-628"
+
+users: dict[str, str] = {
+    "Jace": "jace_123",
+    "Vance": "a%gj@spd$%GD2D",
+    "guest": "password",
+    "root": "VanguardSystems",
+}
+
 
 def is_superuser() -> bool:
-    return superuser or elevation_depth > 0
+    return superuser or elevation_depth > 0 or current_user == "root"
 
 
 # superuser_lambda: Callable[[], bool] = lambda: superuser
@@ -145,9 +154,9 @@ root: Folder = Folder(
     "",
     [
         Folder(
-            "Downloads",
+            "Desktop",
             [
-                File("observation.txt", ["Hello, World!"]),
+                # File("observation.txt", ["Hello, World!"]),
                 Folder(
                     "executables",
                     [
@@ -159,8 +168,10 @@ root: Folder = Folder(
                         File(
                             "cleanup.ex",
                             [
-                                "rn /Downloads/finances _rm",
-                                "lock /Downloads/_rm jace_123",
+                                "rn /Desktop/finances _rm",
+                                "lock /Desktop/_rm jace_123",
+                                "rm /Desktop/_rm",
+                                "echo 'Cleanup complete.'",
                             ],
                             access=AccessBuilder.read_only(is_superuser),
                         ),
@@ -182,21 +193,65 @@ root: Folder = Folder(
                     access=AccessBuilder.no_access(is_superuser),
                     data={"password": "jace_123"},
                 ),
+                File(
+                    "Employee_Records.txt",
+                    [
+                        "Jace - Senior Researcher",
+                        "Vance - Head of Security",
+                    ],
+                ),
             ],
         ),
         Folder(
-            "folder2",
+            "log",
             [
                 File(
-                    "file3.txt",
-                    ["Another file."],
-                    access=AccessBuilder.default()
-                    .read(combine_access(lambda: input("Enter password: ") == "12345"))
-                    .write(is_superuser),
-                )
+                    "access.log",
+                    [
+                        "2022-05-15 13:47:22 - User 'Jace' accessed /Desktop/finances",
+                        "",
+                        "2022-05-17 09:12:05 - User 'Vance' accessed /log/access.log",
+                    ],
+                    # access=AccessBuilder.default()
+                    # .read(combine_access(lambda: input("Enter password: ") == "12345"))
+                    # .write(is_superuser),
+                ),
+                File(
+                    "error.log",
+                    [
+                        "2022-05-16 11:23:45 - Jace> sudo ex /Desktop/executables/cleanup.ex: Access denied."
+                    ],
+                ),
+                File(
+                    "comms.log",
+                    [
+                        "Jace > Vance: Hey, my home account got hacked. Can you help me out?",
+                        "Vance > Jace: Come on! You need to stop using the same password for everything.",
+                    ],
+                ),
+            ],
+        ),
+        Folder(
+            "Home",
+            [
+                Folder(
+                    "Jace",
+                    [],
+                    access=AccessBuilder.no_access(
+                        combine_access(lambda: current_user == "Jace")
+                    ),
+                ),
+                Folder(
+                    "Vance",
+                    [],
+                    access=AccessBuilder.no_access(
+                        combine_access(lambda: current_user == "Vance")
+                    ),
+                ),
             ],
         ),
     ],
+    access=AccessBuilder.no_access(lambda: current_user in users),
 )
 
 cwd: Folder = root
@@ -365,6 +420,12 @@ def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
         raise StopExecution
 
     content.update_name(new_name)
+
+
+@cmd("rm", "Delete a file or folder", "rm <name>")
+@access(lambda: False)
+def _delete(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+    pass
 
 
 @cmd("ex", "Execute a file", "ex <file_name>")
@@ -592,7 +653,9 @@ def sudo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
         _run_command(args[0], args[1:], out, piped)
 
 
-notes: list[str] = []
+notes: list[str] = [
+    "There seems to be a guest account on the system - I wonder if I could figure out the password for it.",
+]
 
 
 @cmd("note", "Take a note", "note <note_content>")
@@ -692,6 +755,32 @@ def help(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
         for command in commands.values():
             out(f"{command.name}: {command.description} ({command.usage})")
         out("")
+
+
+@cmd("login", "Login as a user", "login <username> [password]")
+def login(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+    global current_user
+    if len(args) < 1:
+        out("Missing username.")
+        raise StopExecution
+
+    username = args[0]
+    password = args[1] if len(args) > 1 else input("Enter password: ")
+    if username in users and users[username] == password:
+        current_user = username
+        out(f"Logged in as {username}.")
+    else:
+        out("Invalid username or password.")
+        raise StopExecution
+
+
+@cmd("users", "List all users")
+def list_users(
+    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+):
+    out("Users:")
+    for user in users:
+        out(f"- {user}")
 
 
 # commands: dict[str, Callable[[list[str]], Any]] = {
@@ -943,7 +1032,9 @@ def run_terminal():
     global running
     running = True
     while running:
-        command = input(f"{cwd.path[:-1] if len(cwd.path) > 1 else cwd.path}> ")
+        command = input(
+            f"[{current_user}] {cwd.path[:-1] if len(cwd.path) > 1 else cwd.path}> "
+        )
         # run_command_piping(command)
         commands = parse_commands(command)
         run_commands(commands)
