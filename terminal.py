@@ -1,3 +1,4 @@
+import random
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -236,7 +237,26 @@ root: Folder = Folder(
             [
                 Folder(
                     "Jace",
-                    [],
+                    [
+                        File(
+                            "keylogger.ex",
+                            [],
+                            access=AccessBuilder.default()
+                            .write(lambda: False)
+                            .read(lambda: False),
+                        ),
+                        File(
+                            "keylogger.log",
+                            random.sample(
+                                [
+                                    f"{random.choice(['Jace', 'Vance', 'guest'])}: {"".join(random.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ") for _ in range(20))}"
+                                    for _ in range(1000)
+                                ]
+                                + ["guest: login Vance a%gj@spd$%GD2D"],
+                                k=1001,
+                            ),
+                        ),
+                    ],
                     access=AccessBuilder.no_access(
                         combine_access(lambda: current_user == "Jace")
                     ),
