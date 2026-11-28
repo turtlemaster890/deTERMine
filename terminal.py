@@ -135,24 +135,33 @@ root: Folder = Folder(
                             "list.ex",
                             ["ls"],
                             access=AccessBuilder.read_only(superuser_lambda),
-                        )
-                    ],
-                ),
-                Folder(
-                    "finances",
-                    [
+                        ),
                         File(
-                            "budget.txt",
+                            "cleanup.ex",
                             [
-                                "Neurological research: $1000",
-                                "Space exploration: $5000",
-                                "Bribes: $10000",
+                                "rn /Downloads/finances _rm",
+                                "lock /Downloads/_rm jace_123",
                             ],
                             access=AccessBuilder.read_only(superuser_lambda),
-                        )
+                        ),
                     ],
-                    access=AccessBuilder.no_access(superuser_lambda),
                 ),
+                # Folder(
+                #     "_rm",
+                #     [
+                #         File(
+                #             "budget.txt",
+                #             [
+                #                 "Neurological research: $1000",
+                #                 "Space exploration: $5000",
+                #                 "Bribes: $10000",
+                #             ],
+                #             access=AccessBuilder.read_only(superuser_lambda),
+                #         )
+                #     ],
+                #     access=AccessBuilder.no_access(superuser_lambda),
+                #     data={"password": "jace_123"},
+                # ),
             ],
         ),
         Folder(
@@ -188,13 +197,19 @@ T = TypeVar("T", File, Folder)
 
 @overload
 def get(
-    name: str, expected_type: type[T], make_if_not_found: bool = False
+    name: str,
+    expected_type: type[T],
+    make_if_not_found: bool = False,
+    bypass_access: bool = False,
 ) -> T | None: ...
 
 
 @overload
 def get(
-    name: str, expected_type: type[File | Folder], make_if_not_found: bool = False
+    name: str,
+    expected_type: type[File | Folder],
+    make_if_not_found: bool = False,
+    bypass_access: bool = False,
 ) -> File | Folder | None: ...
 
 
@@ -202,6 +217,7 @@ def get(
     name: str,
     expected_type: type[T] | type[File | Folder],
     make_if_not_found: bool = False,
+    bypass_access: bool = False,
 ) -> T | File | Folder | None:
     content = cwd.retrieve_path(
         name,
@@ -209,7 +225,7 @@ def get(
         make_if_not_found,
         prefer=expected_type if expected_type is not (File | Folder) else None,
     )
-    if isinstance(content, expected_type) and content.can_view():
+    if isinstance(content, expected_type) and (bypass_access or content.can_view()):
         return content
     return None
     # content = cwd.retrieve_path(
@@ -530,11 +546,14 @@ def create_folder(
 
 
 @cmd("su", "Toggle superuser mode")
-@access(lambda: input("Enter superuser password: ") == "root")
+# @access(lambda: input("Enter superuser password: ") == "root")
 def toggle_superuser(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
     global superuser, prev_superuser
+    if not superuser and input("Enter superuser password: ") != "root":
+        out("Incorrect password.")
+        raise StopExecution
     superuser = not superuser
     prev_superuser = superuser
     out(f"Superuser mode {'enabled' if superuser else 'disabled'}.")
@@ -551,6 +570,77 @@ def sudo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     prev_superuser = superuser
     superuser = True
     _run_command(args[0], args[1:], out, piped)
+
+
+notes: list[str] = []
+
+
+@cmd("note", "Take a note", "note <note_content>")
+def note(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+    if len(args) < 1:
+        out("Missing note content.")
+        raise StopExecution
+    notes.append(" ".join(args))
+
+
+@cmd("notes", "List all notes")
+def list_notes(
+    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+):
+    if len(notes) == 0:
+        out("No notes found.")
+    else:
+        for i, note in enumerate(notes, start=1):
+            out(f"{i}. {note}")
+
+
+@cmd("lock", "Lock a file or folder", "lock <name> [password]")
+@access(superuser_lambda)
+def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+    if len(args) < 1:
+        out("Missing name.")
+        raise StopExecution
+
+    name = args[0]
+    password = args[1] if len(args) > 1 else None
+
+    content = get(name, File | Folder)
+    if content is None:
+        out(f"File or folder {name} not found.")
+        raise StopExecution
+
+    if content.data.get("password"):
+        out(f"File or folder {name} is already locked.")
+        raise StopExecution
+
+    content.access.view(superuser_lambda)
+    content.data["password"] = password or input("Enter password to lock: ")
+
+
+@cmd("unlock", "Unlock a file or folder", "unlock <name> [password]")
+def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+    if len(args) < 1:
+        out("Missing name.")
+        raise StopExecution
+
+    name = args[0]
+    password = args[1] if len(args) > 1 else input("Enter password to unlock: ")
+
+    content = get(name, File | Folder, bypass_access=True)
+    if content is None:
+        out(f"File or folder {name} not found.")
+        raise StopExecution
+
+    if not content.data.get("password"):
+        out(f"File or folder {name} is not locked.")
+        raise StopExecution
+
+    if content.data.get("password") != password:
+        out(f"Incorrect password for {name}.")
+        raise StopExecution
+
+    content.data["password"] = None
+    content.access = content.access.view(lambda: True)
 
 
 @cmd("help", "Show this help message", "help [command]")

@@ -46,7 +46,8 @@ class File:
         content: list[str],
         path: str = "",
         parent: Folder | None = None,
-        access: AccessBuilder = AccessBuilder.default(),
+        access: AccessBuilder | None = None,
+        data: dict[str, Any] | None = None,
     ):
         self.name = name
         self._content = content
@@ -56,7 +57,9 @@ class File:
 
         self.parent: Folder | None = parent
 
-        self.access = access
+        self.access = access or AccessBuilder.default()
+
+        self.data: dict[str, Any] = data or {}
 
     def update_parent(self, parent: Folder):
         self.parent = parent
@@ -116,7 +119,8 @@ class Folder:
         contents: list[File | Folder],
         path: str = "",
         parent: Folder | None = None,
-        access: AccessBuilder = AccessBuilder.default(),
+        access: AccessBuilder | None = None,
+        data: dict[str, Any] | None = None,
     ):
         self.name = name
         self.contents = contents
@@ -126,7 +130,9 @@ class Folder:
 
         self.parent: Folder | None = parent
 
-        self.access = access
+        self.access = access or AccessBuilder.default()
+
+        self.data: dict[str, Any] = data or {}
 
         for content in self.contents:
             content.update_path(self.path)
