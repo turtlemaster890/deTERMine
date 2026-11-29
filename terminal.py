@@ -1,3 +1,4 @@
+import os
 import random
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -1074,6 +1075,7 @@ def run_terminal():
 
 
 if __name__ == "__main__":
+    os.system("cls||clear")
     run_terminal()
     # print(
     #     parse_commands(
