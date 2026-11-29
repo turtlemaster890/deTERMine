@@ -3,7 +3,11 @@ import random
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
+from prompt_toolkit.completion import Completer, Completion
+from prompt_toolkit.document import Document
 from typing import Any, TypeVar, overload
+
+import prompt_toolkit
 
 from Internals import AccessBuilder, File, Folder
 
@@ -221,7 +225,7 @@ root: Folder = Folder(
                 File(
                     "error.log",
                     [
-                        "2022-05-16 11:23:45 - Jace> sudo ex /Desktop/executables/cleanup.ex: Access denied."
+                        "2022-05-16 11:23:45 - Jace> sudo ex /Desktop/executables/cleanup.ex: rm: Access denied."
                     ],
                 ),
                 File(
@@ -250,12 +254,20 @@ root: Folder = Folder(
                             "keylogger.log",
                             random.sample(
                                 [
-                                    f"{random.choice(['Jace', 'Vance', 'guest'])}: {"".join(random.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ") for _ in range(20))}"
-                                    for _ in range(1000)
+                                    f"{random.choice(['Jace', 'Vance', 'guest'])}: {"".join(random.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ") for _ in range(random.randint(10, 50)))}"
+                                    for _ in range(9999)
                                 ]
                                 + ["guest: login Vance a%gj@spd$%GD2D"],
-                                k=1001,
+                                k=10000,
                             ),
+                        ),
+                        File(
+                            "journal.log",
+                            [
+                                "2022-05-13: I've set up a keylogger - Hopefully I can catch Vance's password and get into his account.",
+                                "2022-05-14: I think I got it! His password is a%gj",
+                                "End of log.",
+                            ],
                         ),
                     ],
                     access=AccessBuilder.no_access(
@@ -277,6 +289,67 @@ root: Folder = Folder(
 
 cwd: Folder = root
 
+
+class TerminalCompleter(Completer):
+    def _listdir(self, start: str) -> list[str]:
+        res: list[str] = []
+        search = cwd.retrieve_path(start, root, prefer=Folder)
+        if not search:
+            return res
+        if isinstance(search, File):
+            return []
+        for content in search.contents:
+            if content.can_view():
+                res.append(content.name)
+
+        return res
+
+    def _complete_path(self, path: str | None = None) -> list[str]:
+        if not path:
+            return self._listdir(".")
+        
+        split_path = path.split("/")
+        rest = split_path.pop()
+        base_path = "/".join(split_path)
+        tmp = base_path if base_path else "."
+
+        prefix = f"{base_path}/" if base_path else ""
+        res = [
+            f"{prefix}{content}"
+            for content in self._listdir(tmp)
+            if content.startswith(rest)
+        ]
+
+        if len(res) > 1 or not cwd.retrieve_path(path, root):
+            return res
+        
+        search = cwd.retrieve_path(path, root)
+        if isinstance(search, Folder):
+            return [content.path for content in search.contents if content.can_view()]
+        return [f"{path} "]
+
+    def get_completions(self, document: Document, complete_event):
+        line_before = document.text_before_cursor
+
+        has_trailing_space = line_before.endswith(" ")
+        parts = line_before.lstrip().split(" ") if line_before.strip() else []
+
+        if not parts or (len(parts) == 1 and not has_trailing_space):
+            current_cmd = parts[0] if parts else ""
+            for cmd in commands:
+                if cmd.startswith(current_cmd):
+                    yield Completion(
+                        text=cmd,
+                        start_position=-len(current_cmd)
+                    )
+            return
+
+        current_arg = "" if has_trailing_space else parts[-1]
+        for candidate in self._complete_path(current_arg):
+            yield Completion(
+                text=candidate,
+                start_position=-len(current_arg)
+            )
 
 @dataclass
 class Command:
@@ -387,6 +460,7 @@ def change_directory(
 
 
 @cmd("ls", "List the contents of the current directory")
+@access(lambda: current_user in users)
 def list_contents(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
@@ -1051,9 +1125,10 @@ def run_commands(parsed_commands: list[ParsedCommand]):
 
 def run_terminal():
     global running
+    session = prompt_toolkit.PromptSession(completer=TerminalCompleter())
     running = True
     while running:
-        command = input(
+        command = session.prompt(
             f"[{current_user}] {cwd.path[:-1] if len(cwd.path) > 1 else cwd.path}> "
         )
         # run_command_piping(command)
@@ -1076,6 +1151,9 @@ def run_terminal():
 
 if __name__ == "__main__":
     os.system("cls||clear")
+    print(
+        "We've gained access to the terminal of a high level computer at Vanguard Industries.\nOne of their employees, Jace, has gone missing - see if you can find any useful information. We've left you a note to get started. Good luck!"
+    )
     run_terminal()
     # print(
     #     parse_commands(
