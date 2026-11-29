@@ -1,6 +1,14 @@
 A mystery game where you have to figure out what happened...
 But it takes place in a terminal!
 
+Navigate a corrupt (maybe) corporation's computer system to figure out why their Senior Researcher dissapeared - And have fun in a terminal along the way!
+
+If you want to play around with the terminal after you finish the game (or you just want to cheat, you do you), the password to enter superuser mode is
+<details>
+<summary>Superuser password</summary>
+`root`
+</details>
+
 <img width="1237" height="1026" alt="image" src="https://github.com/user-attachments/assets/1aaecef5-8070-491e-8367-0e498682887b" />
 
 ## Features:
