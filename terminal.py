@@ -325,7 +325,14 @@ root: Folder = Folder(
                 ),
                 Folder(
                     "Vance",
-                    [],
+                    [
+                        File(
+                            "note.txt",
+                            [
+                                "This is the end of the game so far. Congratulations, you won!"
+                            ],
+                        )
+                    ],
                     access=AccessBuilder.no_access(
                         combine_access(lambda: current_user == "Vance")
                     ),
