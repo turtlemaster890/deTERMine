@@ -308,12 +308,18 @@ class TerminalCompleter(Completer):
         if not path:
             return self._listdir(".")
 
+        is_abs = path.startswith("/")
         split_path = path.split("/")
         rest = split_path.pop()
         base_path = "/".join(split_path)
-        tmp = base_path if base_path else "."
 
-        prefix = f"{base_path}/" if base_path else ""
+        if is_abs:
+            tmp = base_path if base_path else "/"
+            prefix = f"{base_path}/" if base_path else "/"
+        else:
+            tmp = base_path if base_path else "."
+            prefix = f"{base_path}/" if base_path else ""
+
         res = [
             f"{prefix}{content}"
             for content in self._listdir(tmp)
@@ -325,11 +331,35 @@ class TerminalCompleter(Completer):
 
         search = cwd.retrieve_path(path, root)
         if isinstance(search, Folder):
-            return [content.path for content in search.contents if content.can_view()]
+            normalized_base = path.rstrip("/")
+            child_prefix = f"{normalized_base}/" if normalized_base else "/"
+            return [
+                f"{child_prefix}{content.name}"
+                for content in search.contents
+                if content.can_view()
+            ]
         return [f"{path} "]
 
     def get_completions(self, document: Document, complete_event):
         line_before = document.text_before_cursor
+
+        if "|" in line_before:
+            segment = line_before.rsplit("|", 1)[1]
+            stripped_segment = segment.lstrip(" ")
+            has_trailing_space = segment.endswith(" ")
+            parts = stripped_segment.split(" ") if stripped_segment else []
+
+            if not parts or (len(parts) == 1 and not has_trailing_space):
+                current_cmd = parts[0] if parts else ""
+                for cmd in commands:
+                    if cmd.startswith(current_cmd):
+                        yield Completion(text=cmd, start_position=-len(current_cmd))
+                return
+
+            current_arg = "" if has_trailing_space else parts[-1]
+            for candidate in self._complete_path(current_arg):
+                yield Completion(text=candidate, start_position=-len(current_arg))
+            return
 
         has_trailing_space = line_before.endswith(" ")
         parts = line_before.lstrip().split(" ") if line_before.strip() else []
