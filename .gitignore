@@ -1,2 +1,5 @@
 /__pycache__
 /.venv
+/terminal.spec
+/build
+/dist
