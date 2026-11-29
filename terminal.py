@@ -2,7 +2,7 @@ import os
 import random
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, TypeVar, overload
 
 import prompt_toolkit
@@ -32,6 +32,55 @@ def is_superuser() -> bool:
 
 
 # superuser_lambda: Callable[[], bool] = lambda: superuser
+
+
+def _listdir(start: str) -> list[str]:
+    res: list[str] = []
+    search = cwd.retrieve_path(start, root, prefer=Folder)
+    if not search:
+        return res
+    if isinstance(search, File):
+        return []
+    for content in search.contents:
+        if content.can_view():
+            res.append(content.name)
+
+    return res
+
+
+def _complete_path(path: str | None = None) -> list[str]:
+    if not path:
+        return _listdir(".")
+
+    is_abs = path.startswith("/")
+    split_path = path.split("/")
+    rest = split_path.pop()
+    base_path = "/".join(split_path)
+
+    if is_abs:
+        tmp = base_path if base_path else "/"
+        prefix = f"{base_path}/" if base_path else "/"
+    else:
+        tmp = base_path if base_path else "."
+        prefix = f"{base_path}/" if base_path else ""
+
+    res = [
+        f"{prefix}{content}" for content in _listdir(tmp) if content.startswith(rest)
+    ]
+
+    if len(res) > 1 or not cwd.retrieve_path(path, root):
+        return res
+
+    search = cwd.retrieve_path(path, root)
+    if isinstance(search, Folder):
+        normalized_base = path.rstrip("/")
+        child_prefix = f"{normalized_base}/" if normalized_base else "/"
+        return [
+            f"{child_prefix}{content.name}"
+            for content in search.contents
+            if content.can_view()
+        ]
+    return [f"{path} "]
 
 
 @contextmanager
@@ -291,78 +340,72 @@ cwd: Folder = root
 
 
 class TerminalCompleter(Completer):
-    def _listdir(self, start: str) -> list[str]:
-        res: list[str] = []
-        search = cwd.retrieve_path(start, root, prefer=Folder)
-        if not search:
-            return res
-        if isinstance(search, File):
-            return []
-        for content in search.contents:
-            if content.can_view():
-                res.append(content.name)
+    def _complete_segment_args(
+        self, cmd_name: str, arg_tokens: list[str], has_trailing_space: bool
+    ) -> list[tuple[str, int]]:
+        command = commands.get(cmd_name)
+        if not command:
+            current_arg = (
+                "" if has_trailing_space else (arg_tokens[-1] if arg_tokens else "")
+            )
+            return [(c, -len(current_arg)) for c in _complete_path(current_arg)]
 
-        return res
+        current_token = (
+            "" if has_trailing_space else (arg_tokens[-1] if arg_tokens else "")
+        )
+        completed_tokens = arg_tokens if has_trailing_space else arg_tokens[:-1]
 
-    def _complete_path(self, path: str | None = None) -> list[str]:
-        if not path:
-            return self._listdir(".")
+        if completed_tokens and completed_tokens[-1].startswith("--"):
+            flag_name = completed_tokens[-1][2:]
+            spec = command.named_args.get(flag_name)
+            candidates = spec.complete(current_token) if spec else []
+            return [(c, -len(current_token)) for c in candidates]
 
-        is_abs = path.startswith("/")
-        split_path = path.split("/")
-        rest = split_path.pop()
-        base_path = "/".join(split_path)
-
-        if is_abs:
-            tmp = base_path if base_path else "/"
-            prefix = f"{base_path}/" if base_path else "/"
-        else:
-            tmp = base_path if base_path else "."
-            prefix = f"{base_path}/" if base_path else ""
-
-        res = [
-            f"{prefix}{content}"
-            for content in self._listdir(tmp)
-            if content.startswith(rest)
-        ]
-
-        if len(res) > 1 or not cwd.retrieve_path(path, root):
-            return res
-
-        search = cwd.retrieve_path(path, root)
-        if isinstance(search, Folder):
-            normalized_base = path.rstrip("/")
-            child_prefix = f"{normalized_base}/" if normalized_base else "/"
-            return [
-                f"{child_prefix}{content.name}"
-                for content in search.contents
-                if content.can_view()
+        if current_token.startswith("--"):
+            flag_candidates = [
+                f"--{name}"
+                for name in list(command.named_args.keys()) + list(command.flags)
+                if f"--{name}".startswith(current_token)
             ]
-        return [f"{path} "]
+            return [(c, -len(current_token)) for c in flag_candidates]
+
+        pos_index = 0
+        i = 0
+        while i < len(completed_tokens):
+            tok = completed_tokens[i]
+            if tok.startswith("--"):
+                flag_name = tok[2:]
+                if flag_name in command.named_args and i + 1 < len(completed_tokens):
+                    i += 2
+                    continue
+                if flag_name in command.flags:
+                    i += 1
+                    continue
+                i += 1
+                continue
+            pos_index += 1
+            i += 1
+
+        pos_spec = (
+            command.positional_args[pos_index]
+            if pos_index < len(command.positional_args)
+            else None
+        )
+        candidates = (
+            pos_spec.complete(current_token)
+            if pos_spec
+            else _complete_path(current_token)
+        )
+
+        return [(c, -len(current_token)) for c in candidates]
 
     def get_completions(self, document: Document, complete_event):
         line_before = document.text_before_cursor
+        segment = line_before.rsplit("|", 1)[1] if "|" in line_before else line_before
 
-        if "|" in line_before:
-            segment = line_before.rsplit("|", 1)[1]
-            stripped_segment = segment.lstrip(" ")
-            has_trailing_space = segment.endswith(" ")
-            parts = stripped_segment.split(" ") if stripped_segment else []
-
-            if not parts or (len(parts) == 1 and not has_trailing_space):
-                current_cmd = parts[0] if parts else ""
-                for cmd in commands:
-                    if cmd.startswith(current_cmd):
-                        yield Completion(text=cmd, start_position=-len(current_cmd))
-                return
-
-            current_arg = "" if has_trailing_space else parts[-1]
-            for candidate in self._complete_path(current_arg):
-                yield Completion(text=candidate, start_position=-len(current_arg))
-            return
-
-        has_trailing_space = line_before.endswith(" ")
-        parts = line_before.lstrip().split(" ") if line_before.strip() else []
+        stripped = segment.lstrip(" ")
+        has_trailing_space = segment.endswith(" ")
+        parts = stripped.split(" ") if stripped else []
 
         if not parts or (len(parts) == 1 and not has_trailing_space):
             current_cmd = parts[0] if parts else ""
@@ -371,20 +414,107 @@ class TerminalCompleter(Completer):
                     yield Completion(text=cmd, start_position=-len(current_cmd))
             return
 
-        current_arg = "" if has_trailing_space else parts[-1]
-        for candidate in self._complete_path(current_arg):
-            yield Completion(text=candidate, start_position=-len(current_arg))
+        cmd_name = parts[0]
+        arg_tokens = parts[1:] if len(parts) > 1 else []
+
+        if has_trailing_space and arg_tokens and arg_tokens[-1] == "":
+            arg_tokens.pop()
+
+        for text, start_pos in self._complete_segment_args(
+            cmd_name, arg_tokens, has_trailing_space
+        ):
+            yield Completion(text=text, start_position=start_pos)
+
+
+@dataclass
+class Arg:
+    name: str
+    description: str = ""
+
+    def validate(self, value: str) -> bool:
+        return True
+
+    def complete(self, value: str) -> list[str]:
+        return []
+
+
+@dataclass
+class PathArg(Arg):
+    def validate(self, value: str) -> bool:
+        return cwd.retrieve_path(value, root) is not None
+
+    def complete(self, value: str) -> list[str]:
+        return _complete_path(value)
+
+
+@dataclass
+class OptionsArg(Arg):
+    options: list[str] = field(default_factory=list)
+
+    def validate(self, value: str) -> bool:
+        return value in self.options
+
+    def complete(self, value: str) -> list[str]:
+        return [opt for opt in self.options if opt.startswith(value)]
+
+
+@dataclass
+class StringArg(Arg):
+    pass
+
+
+@dataclass
+class CommandArg(Arg):
+    def validate(self, value: str) -> bool:
+        return value in commands
+
+    def complete(self, value: str) -> list[str]:
+        return [cmd for cmd in commands if cmd.startswith(value)]
 
 
 @dataclass
 class Command:
     name: str
-    description: str
-    usage: str
     func: Callable[[list[str], Callable[[str], Any], list[str] | None], Any]
+    description: str = ""
+    usage: str | None = None
+    positional_args: list[Arg] = field(default_factory=list)
+    named_args: dict[str, Arg] = field(default_factory=dict)
+    flags: set[str] = field(default_factory=set)
+
+    def __post_init__(self):
+        if self.usage is None:
+            self.usage = self.name
 
 
 commands: dict[str, Command] = {}
+
+
+def cmd(
+    name: str,
+    description: str = "",
+    usage: str | None = None,
+    positional_args: list[Arg] | None = None,
+    named_args: dict[str, Arg] | None = None,
+    flags: set[str] | None = None,
+):
+
+    def decorator(
+        func: Callable[[list[str], Callable[[str], Any], list[str] | None], Any],
+    ):
+        commands[name] = Command(
+            name,
+            func,
+            description,
+            usage,
+            list(positional_args or []),
+            dict(named_args or {}),
+            set(flags or set()),
+        )
+        return func
+
+    return decorator
+
 
 T = TypeVar("T", File, Folder)
 
@@ -443,19 +573,6 @@ class StopExecution(Exception):
     pass
 
 
-def cmd(name: str, description: str = "", usage: str | None = None):
-    if usage is None:
-        usage = name
-
-    def decorator(
-        func: Callable[[list[str], Callable[[str], Any], list[str] | None], Any],
-    ):
-        commands[name] = Command(name, description, usage, func)
-        return func
-
-    return decorator
-
-
 @cmd("exit", "Exit the terminal")
 def exit_terminal(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
@@ -464,7 +581,12 @@ def exit_terminal(
     running = False
 
 
-@cmd("cd", "Change the current directory", "cd <folder_name>")
+@cmd(
+    "cd",
+    "Change the current directory",
+    "cd <folder_name>",
+    positional_args=[PathArg("folder", "Target folder")],
+)
 def change_directory(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
@@ -494,7 +616,12 @@ def list_contents(
             out(content.name)
 
 
-@cmd("rd", "Print out the contents of a file", "rd <file_name>")
+@cmd(
+    "rd",
+    "Print out the contents of a file",
+    "rd <file_name>",
+    positional_args=[PathArg("file", "Target file")],
+)
 def read_file(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
@@ -513,7 +640,15 @@ def read_file(
         raise StopExecution
 
 
-@cmd("rn", "Rename a file or folder", "rn <old_name> <new_name>")
+@cmd(
+    "rn",
+    "Rename a file or folder",
+    "rn <old_name> <new_name>",
+    positional_args=[
+        PathArg("old", "Target file or folder"),
+        StringArg("new", "New name"),
+    ],
+)
 def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) < 1:
         out("Missing original name.")
@@ -542,13 +677,23 @@ def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     content.update_name(new_name)
 
 
-@cmd("rm", "Delete a file or folder", "rm <name>")
+@cmd(
+    "rm",
+    "Delete a file or folder",
+    "rm <name>",
+    positional_args=[PathArg("name", "Target file or folder")],
+)
 @access(lambda: False)
 def _delete(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     pass
 
 
-@cmd("ex", "Execute a file", "ex <file_name>")
+@cmd(
+    "ex",
+    "Execute a file",
+    "ex <file_name>",
+    positional_args=[PathArg("file", "Target file")],
+)
 def execute_file(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
@@ -572,7 +717,12 @@ def execute_file(
     file.for_line(lambda line: run_commands(parse_commands(line)))
 
 
-@cmd("echo", "Print a message to the output buffer", "echo <message>")
+@cmd(
+    "echo",
+    "Print a message to the output buffer",
+    "echo <message>",
+    positional_args=[StringArg("message", "Message to print")],
+)
 def echo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if piped:
         message = " ".join(piped)
@@ -588,6 +738,15 @@ def echo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     "find",
     "Find files or folders by name",
     "find <name> [--exact | -e] [--type | -t <file|folder>]",
+    positional_args=[StringArg("name", "Name to search for")],
+    named_args={
+        "type": OptionsArg(
+            "type",
+            "Filter results by type (file or folder)",
+            ["file", "folder"],
+        ),
+    },
+    flags={"exact", "e"},
 )
 def find(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     # if piped:
@@ -646,7 +805,12 @@ def print_working_directory(
     out(cwd.path)
 
 
-@cmd("path", "Print the full path of a file or folder", "path <name>")
+@cmd(
+    "path",
+    "Print the full path of a file or folder",
+    "path <name>",
+    positional_args=[PathArg("name", "Target file or folder")],
+)
 def print_path(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
@@ -669,6 +833,10 @@ def print_path(
     "filter",
     "Filter the output of a command by a keyword",
     "filter <keyword> [--exact | -e]",
+    positional_args=[StringArg("keyword", "Keyword to filter by")],
+    named_args={
+        "exact": Arg("exact", "Filter for an exact match"),
+    },
 )
 def filter_output(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
@@ -694,7 +862,12 @@ def filter_output(
                 out(line)
 
 
-@cmd("mk", "Create a new file", "mk <file_name>")
+@cmd(
+    "mk",
+    "Create a new file",
+    "mk <file_name>",
+    positional_args=[PathArg("file", "Target file")],
+)
 @access(is_superuser)
 def create_file(
     args: list[str],
@@ -722,7 +895,12 @@ def create_file(
     parent.add_content(new_file)
 
 
-@cmd("mkdir", "Create a new folder", "mkdir <folder_name>")
+@cmd(
+    "mkdir",
+    "Create a new folder",
+    "mkdir <folder_name>",
+    positional_args=[PathArg("folder", "Target folder")],
+)
 @access(is_superuser)
 def create_folder(
     args: list[str],
@@ -763,7 +941,12 @@ def toggle_superuser(
     out(f"Superuser mode {'enabled' if superuser else 'disabled'}.")
 
 
-@cmd("sudo", "Run a command with superuser privileges", "sudo <command>")
+@cmd(
+    "sudo",
+    "Run a command with superuser privileges",
+    "sudo <command>",
+    positional_args=[StringArg("command", "Command to run")],
+)
 @access(lambda: input("Enter superuser password: ") == "root")
 def sudo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) < 1:
@@ -778,7 +961,12 @@ notes: list[str] = [
 ]
 
 
-@cmd("note", "Take a note", "note <note_content>")
+@cmd(
+    "note",
+    "Take a note",
+    "note <note_content>",
+    positional_args=[StringArg("content", "Content of the note")],
+)
 def note(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) < 1:
         out("Missing note content.")
@@ -797,7 +985,15 @@ def list_notes(
             out(f"{i}. {note}")
 
 
-@cmd("lock", "Lock a file or folder", "lock <name> [password]")
+@cmd(
+    "lock",
+    "Lock a file or folder",
+    "lock <name> [password]",
+    positional_args=[
+        PathArg("name", "Target file or folder"),
+        StringArg("password", "Password to lock with"),
+    ],
+)
 @access(is_superuser)
 def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) < 1:
@@ -820,7 +1016,15 @@ def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     content.data["password"] = password or input("Enter password to lock: ")
 
 
-@cmd("unlock", "Unlock a file or folder", "unlock <name> [password]")
+@cmd(
+    "unlock",
+    "Unlock a file or folder",
+    "unlock <name> [password]",
+    positional_args=[
+        PathArg("name", "Target file or folder"),
+        StringArg("password", "Password to unlock with"),
+    ],
+)
 def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) < 1:
         out("Missing name.")
@@ -846,7 +1050,12 @@ def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     content.access = content.access.view(lambda: True)
 
 
-@cmd("for", "Run a command for each line of input", "for <command>")
+@cmd(
+    "for",
+    "Run a command for each line of input",
+    "for <command>",
+    positional_args=[CommandArg("command", "Command to run")],
+)
 def for_each_line(
     args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
 ):
@@ -861,7 +1070,12 @@ def for_each_line(
         _run_command(command, args, out, [line])
 
 
-@cmd("help", "Show this help message", "help [command]")
+@cmd(
+    "help",
+    "Show this help message",
+    "help [command]",
+    positional_args=[CommandArg("command", "Command to show help for")],
+)
 def help(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     if len(args) > 0:
         command_name = args[0]
@@ -877,7 +1091,15 @@ def help(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
         out("")
 
 
-@cmd("login", "Login as a user", "login <username> [password]")
+@cmd(
+    "login",
+    "Login as a user",
+    "login <username> [password]",
+    positional_args=[
+        OptionsArg("username", "Username", options=list(users.keys())),
+        StringArg("password", "Password"),
+    ],
+)
 def login(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
     global current_user
     if len(args) < 1:
