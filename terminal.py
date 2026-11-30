@@ -13,88 +13,6 @@ from Internals import AccessBuilder, File, Folder
 
 running: bool = True
 
-# prev_superuser: bool = False
-superuser: bool = False
-elevation_depth: int = 0
-
-current_user: str = "temp-628"
-
-users: dict[str, str] = {
-    "Jace": "jace_123",
-    "Vance": "a%gj@spd$%GD2D",
-    "guest": "password",
-    "root": "VanguardSystems",
-}
-
-
-def is_superuser() -> bool:
-    return superuser or elevation_depth > 0 or current_user == "root"
-
-
-# superuser_lambda: Callable[[], bool] = lambda: superuser
-
-
-def _listdir(start: str) -> list[str]:
-    res: list[str] = []
-    search = cwd.retrieve_path(start, root, prefer=Folder)
-    if not search:
-        return res
-    if isinstance(search, File):
-        return []
-    for content in search.contents:
-        if content.can_view():
-            res.append(content.name)
-
-    return res
-
-
-def _complete_path(path: str | None = None) -> list[str]:
-    if not path:
-        return _listdir(".")
-
-    is_abs = path.startswith("/")
-    split_path = path.split("/")
-    rest = split_path.pop()
-    base_path = "/".join(split_path)
-
-    if is_abs:
-        tmp = base_path if base_path else "/"
-        prefix = f"{base_path}/" if base_path else "/"
-    else:
-        tmp = base_path if base_path else "."
-        prefix = f"{base_path}/" if base_path else ""
-
-    res = [
-        f"{prefix}{content}" for content in _listdir(tmp) if content.startswith(rest)
-    ]
-
-    if len(res) > 1 or not cwd.retrieve_path(path, root):
-        return res
-
-    search = cwd.retrieve_path(path, root)
-    if isinstance(search, Folder):
-        normalized_base = path.rstrip("/")
-        child_prefix = f"{normalized_base}/" if normalized_base else "/"
-        return [
-            f"{child_prefix}{content.name}"
-            for content in search.contents
-            if content.can_view()
-        ]
-    return [f"{path} "]
-
-
-@contextmanager
-def elevated(active: bool = True):
-    global elevation_depth
-    if not active:
-        yield
-        return
-    elevation_depth += 1
-    try:
-        yield
-    finally:
-        elevation_depth -= 1
-
 
 def access(condition: Callable[[], bool]):
     def decorator(func: Callable[..., Any]):
@@ -107,13 +25,6 @@ def access(condition: Callable[[], bool]):
         return wrapper
 
     return decorator
-
-
-def combine_access(condition: Callable[[], bool]) -> Callable[[], bool]:
-    def combined_condition() -> bool:
-        return is_superuser() or condition()
-
-    return combined_condition
 
 
 def command_is(command: str, prefix: str) -> bool:
@@ -205,157 +116,340 @@ def has_flag(flags: set[str], flag: set[str]) -> bool:
     return any(f in flags for f in flag)
 
 
-root: Folder = Folder(
-    "",
-    [
-        Folder(
-            "Desktop",
+T = TypeVar("T", File, Folder)
+
+
+@dataclass
+class Command:
+    name: str
+    func: Callable[[Shell, list[str], Callable[[str], Any], list[str] | None], Any]
+    description: str = ""
+    usage: str | None = None
+    positional_args: list[Arg] = field(default_factory=list)
+    named_args: dict[str, Arg] = field(default_factory=dict)
+    flags: set[str] = field(default_factory=set)
+
+    def __post_init__(self):
+        if self.usage is None:
+            self.usage = self.name
+
+
+class Shell:
+    def __init__(self):
+        self.superuser: bool = False
+        self.elevation_depth: int = 0
+        self.current_user: str = "temp-628"
+
+        self.users: dict[str, str] = {
+            "Jace": "jace_123",
+            "Vance": "a%gj@spd$%GD2D",
+            "guest": "password",
+            "root": "VanguardSystems",
+        }
+
+        self.commands: dict[str, Command] = {}
+
+        self.root: Folder = Folder(
+            "",
             [
-                # File("observation.txt", ["Hello, World!"]),
                 Folder(
-                    "executables",
+                    "Desktop",
                     [
-                        File(
-                            "list.ex",
-                            ["ls"],
-                            access=AccessBuilder.read_only(is_superuser),
-                        ),
-                        File(
-                            "cleanup.ex",
+                        # File("observation.txt", ["Hello, World!"]),
+                        Folder(
+                            "executables",
                             [
-                                "rn /Desktop/finances _rm",
-                                "lock /Desktop/_rm jace_123",
-                                "rm /Desktop/_rm",
-                                "echo 'Cleanup complete.'",
+                                File(
+                                    "list.ex",
+                                    ["ls"],
+                                    access=AccessBuilder.read_only(self.is_superuser),
+                                ),
+                                File(
+                                    "cleanup.ex",
+                                    [
+                                        "rn /Desktop/finances _rm",
+                                        "lock /Desktop/_rm jace_123",
+                                        "rm /Desktop/_rm",
+                                        "echo 'Cleanup complete.'",
+                                    ],
+                                    access=AccessBuilder.read_only(self.is_superuser),
+                                ),
                             ],
-                            access=AccessBuilder.read_only(is_superuser),
                         ),
-                    ],
-                ),
-                Folder(
-                    "_rm",
-                    [
-                        File(
-                            "budget.txt",
+                        Folder(
+                            "_rm",
                             [
-                                "Neurological research: $1000",
-                                "Space exploration: $5000",
-                                "Bribes: $10000",
+                                File(
+                                    "budget.txt",
+                                    [
+                                        "Neurological research: $1000",
+                                        "Space exploration: $5000",
+                                        "Bribes: $10000",
+                                    ],
+                                    access=AccessBuilder.read_only(self.is_superuser),
+                                )
                             ],
-                            access=AccessBuilder.read_only(is_superuser),
-                        )
-                    ],
-                    access=AccessBuilder.no_access(is_superuser),
-                    data={"password": "jace_123"},
-                ),
-                File(
-                    "Employee_Records.txt",
-                    [
-                        "Jace - Senior Researcher",
-                        "Vance - Head of Security",
-                    ],
-                ),
-            ],
-        ),
-        Folder(
-            "log",
-            [
-                File(
-                    "access.log",
-                    [
-                        "2022-05-15 13:47:22 - User 'Jace' accessed /Desktop/finances",
-                        "",
-                        "2022-05-17 09:12:05 - User 'Vance' accessed /log/access.log",
-                    ],
-                    # access=AccessBuilder.default()
-                    # .read(combine_access(lambda: input("Enter password: ") == "12345"))
-                    # .write(is_superuser),
-                ),
-                File(
-                    "error.log",
-                    [
-                        "2022-05-16 11:23:45 - Jace> sudo ex /Desktop/executables/cleanup.ex: rm: Access denied."
-                    ],
-                ),
-                File(
-                    "comms.log",
-                    [
-                        "Jace > Vance: Hey, my home account got hacked. Can you help me out?",
-                        "Vance > Jace: Come on! You need to stop using the same password for everything.",
-                    ],
-                ),
-            ],
-        ),
-        Folder(
-            "Home",
-            [
-                Folder(
-                    "Jace",
-                    [
-                        File(
-                            "keylogger.ex",
-                            [],
-                            access=AccessBuilder.default()
-                            .write(lambda: False)
-                            .read(lambda: False),
+                            access=AccessBuilder.no_access(self.is_superuser),
+                            data={"password": "jace_123"},
                         ),
                         File(
-                            "keylogger.log",
-                            random.sample(
-                                [
-                                    f"{random.choice(['Jace', 'Vance', 'guest'])}: {"".join(random.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ") for _ in range(random.randint(10, 50)))}"
-                                    for _ in range(9999)
-                                ]
-                                + ["guest: login Vance a%gj@spd$%GD2D"],
-                                k=10000,
+                            "Employee_Records.txt",
+                            [
+                                "Jace - Senior Researcher",
+                                "Vance - Head of Security",
+                            ],
+                        ),
+                    ],
+                ),
+                Folder(
+                    "log",
+                    [
+                        File(
+                            "access.log",
+                            [
+                                "2022-05-15 13:47:22 - User 'Jace' accessed /Desktop/finances",
+                                "",
+                                "2022-05-17 09:12:05 - User 'Vance' accessed /log/access.log",
+                            ],
+                            # access=AccessBuilder.default()
+                            # .read(combine_access(lambda: input("Enter password: ") == "12345"))
+                            # .write(is_superuser),
+                        ),
+                        File(
+                            "error.log",
+                            [
+                                "2022-05-16 11:23:45 - Jace> sudo ex /Desktop/executables/cleanup.ex: rm: Access denied."
+                            ],
+                        ),
+                        File(
+                            "comms.log",
+                            [
+                                "Jace > Vance: Hey, my home account got hacked. Can you help me out?",
+                                "Vance > Jace: Come on! You need to stop using the same password for everything.",
+                            ],
+                        ),
+                    ],
+                ),
+                Folder(
+                    "Home",
+                    [
+                        Folder(
+                            "Jace",
+                            [
+                                File(
+                                    "keylogger.ex",
+                                    [],
+                                    access=AccessBuilder.default()
+                                    .write(lambda: False)
+                                    .read(lambda: False),
+                                ),
+                                File(
+                                    "keylogger.log",
+                                    random.sample(
+                                        [
+                                            f"{random.choice(['Jace', 'Vance', 'guest'])}: {"".join(random.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ") for _ in range(random.randint(10, 50)))}"
+                                            for _ in range(9999)
+                                        ]
+                                        + ["guest: login Vance a%gj@spd$%GD2D"],
+                                        k=10000,
+                                    ),
+                                ),
+                                File(
+                                    "journal.log",
+                                    [
+                                        "2022-05-13: I've set up a keylogger - Hopefully I can catch Vance's password and get into his account.",
+                                        "2022-05-14: I think I got it! His password is a%gj",
+                                        "End of log.",
+                                    ],
+                                ),
+                            ],
+                            access=AccessBuilder.no_access(
+                                self.combine_access(lambda: current_user == "Jace")
                             ),
                         ),
-                        File(
-                            "journal.log",
+                        Folder(
+                            "Vance",
                             [
-                                "2022-05-13: I've set up a keylogger - Hopefully I can catch Vance's password and get into his account.",
-                                "2022-05-14: I think I got it! His password is a%gj",
-                                "End of log.",
+                                File(
+                                    "note.txt",
+                                    [
+                                        "This is the end of the game so far. Congratulations, you won!"
+                                    ],
+                                )
                             ],
+                            access=AccessBuilder.no_access(
+                                self.combine_access(lambda: current_user == "Vance")
+                            ),
                         ),
                     ],
-                    access=AccessBuilder.no_access(
-                        combine_access(lambda: current_user == "Jace")
-                    ),
-                ),
-                Folder(
-                    "Vance",
-                    [
-                        File(
-                            "note.txt",
-                            [
-                                "This is the end of the game so far. Congratulations, you won!"
-                            ],
-                        )
-                    ],
-                    access=AccessBuilder.no_access(
-                        combine_access(lambda: current_user == "Vance")
-                    ),
                 ),
             ],
-        ),
-    ],
-    access=AccessBuilder.no_access(lambda: current_user in users),
-)
+            access=AccessBuilder.no_access(lambda: current_user in self.users),
+        )
 
-cwd: Folder = root
+        self.cwd: Folder = self.root
+
+    def cmd(
+        self,
+        name: str,
+        description: str = "",
+        usage: str | None = None,
+        positional_args: list[Arg] | None = None,
+        named_args: dict[str, Arg] | None = None,
+        flags: set[str] | None = None,
+    ):
+
+        def decorator(
+            func: Callable[
+                [Shell, list[str], Callable[[str], Any], list[str] | None], Any
+            ],
+        ):
+            self.commands[name] = Command(
+                name,
+                func,
+                description,
+                usage,
+                list(positional_args or []),
+                dict(named_args or {}),
+                set(flags or set()),
+            )
+            return func
+
+        return decorator
+
+    def is_superuser(self) -> bool:
+        return self.superuser or self.elevation_depth > 0 or self.current_user == "root"
+
+    def _listdir(self, start: str) -> list[str]:
+        res: list[str] = []
+        search = self.cwd.retrieve_path(start, self.root, prefer=Folder)
+        if not search:
+            return res
+        if isinstance(search, File):
+            return []
+        for content in search.contents:
+            if content.can_view():
+                res.append(content.name)
+
+        return res
+
+    def _complete_path(self, path: str | None = None) -> list[str]:
+        if not path:
+            return self._listdir(".")
+
+        is_abs = path.startswith("/")
+        split_path = path.split("/")
+        rest = split_path.pop()
+        base_path = "/".join(split_path)
+
+        if is_abs:
+            tmp = base_path if base_path else "/"
+            prefix = f"{base_path}/" if base_path else "/"
+        else:
+            tmp = base_path if base_path else "."
+            prefix = f"{base_path}/" if base_path else ""
+
+        res = [
+            f"{prefix}{content}"
+            for content in self._listdir(tmp)
+            if content.startswith(rest)
+        ]
+
+        if len(res) > 1 or not self.cwd.retrieve_path(path, self.root):
+            return res
+
+        search = self.cwd.retrieve_path(path, self.root)
+        if isinstance(search, Folder):
+            normalized_base = path.rstrip("/")
+            child_prefix = f"{normalized_base}/" if normalized_base else "/"
+            return [
+                f"{child_prefix}{content.name}"
+                for content in search.contents
+                if content.can_view()
+            ]
+        return [f"{path} "]
+
+    @contextmanager
+    def elevated(self, active: bool = True):
+        if not active:
+            yield
+            return
+        self.elevation_depth += 1
+        try:
+            yield
+        finally:
+            self.elevation_depth -= 1
+
+    def combine_access(self, condition: Callable[[], bool]) -> Callable[[], bool]:
+        def combined_condition() -> bool:
+            return self.is_superuser() or condition()
+
+        return combined_condition
+
+    @overload
+    def get(
+        self,
+        name: str,
+        expected_type: type[T],
+        make_if_not_found: bool = False,
+        bypass_access: bool = False,
+    ) -> T | None: ...
+
+    @overload
+    def get(
+        self,
+        name: str,
+        expected_type: type[File | Folder],
+        make_if_not_found: bool = False,
+        bypass_access: bool = False,
+    ) -> File | Folder | None: ...
+
+    def get(
+        self,
+        name: str,
+        expected_type: type[T] | type[File | Folder],
+        make_if_not_found: bool = False,
+        bypass_access: bool = False,
+    ) -> T | File | Folder | None:
+        content = self.cwd.retrieve_path(
+            name,
+            self.root,
+            make_if_not_found,
+            prefer=expected_type if expected_type is not (File | Folder) else None,
+        )
+        if isinstance(content, expected_type) and (bypass_access or content.can_view()):
+            return content
+        return None
+
+    def run_command(
+        self,
+        command: str,
+        out: Callable[[str], Any] = print,
+        piped: list[str] | None = None,
+    ):
+        cmd_prefix = command.split(" ")[0]
+
+        if cmd_prefix in self.commands:
+            self.commands[cmd_prefix].func(self, get_args(command), out, piped)
+        else:
+            out(f"Unknown command: {cmd_prefix}")
 
 
 class TerminalCompleter(Completer):
+    def __init__(self, shell: Shell):
+        self.shell = shell
+
     def _complete_segment_args(
         self, cmd_name: str, arg_tokens: list[str], has_trailing_space: bool
     ) -> list[tuple[str, int]]:
-        command = commands.get(cmd_name)
+        command = self.shell.commands.get(cmd_name)
         if not command:
             current_arg = (
                 "" if has_trailing_space else (arg_tokens[-1] if arg_tokens else "")
             )
-            return [(c, -len(current_arg)) for c in _complete_path(current_arg)]
+            return [
+                (c, -len(current_arg)) for c in self.shell._complete_path(current_arg)
+            ]
 
         current_token = (
             "" if has_trailing_space else (arg_tokens[-1] if arg_tokens else "")
@@ -401,7 +495,7 @@ class TerminalCompleter(Completer):
         candidates = (
             pos_spec.complete(current_token)
             if pos_spec
-            else _complete_path(current_token)
+            else self.shell._complete_path(current_token)
         )
 
         return [(c, -len(current_token)) for c in candidates]
@@ -416,7 +510,7 @@ class TerminalCompleter(Completer):
 
         if not parts or (len(parts) == 1 and not has_trailing_space):
             current_cmd = parts[0] if parts else ""
-            for cmd in commands:
+            for cmd in self.shell.commands:
                 if cmd.startswith(current_cmd):
                     yield Completion(text=cmd, start_position=-len(current_cmd))
             return
@@ -435,6 +529,7 @@ class TerminalCompleter(Completer):
 
 @dataclass
 class Arg:
+    shell: Shell
     name: str
     description: str = ""
 
@@ -448,10 +543,10 @@ class Arg:
 @dataclass
 class PathArg(Arg):
     def validate(self, value: str) -> bool:
-        return cwd.retrieve_path(value, root) is not None
+        return self.shell.cwd.retrieve_path(value, self.shell.root) is not None
 
     def complete(self, value: str) -> list[str]:
-        return _complete_path(value)
+        return self.shell._complete_path(value)
 
 
 @dataclass
@@ -473,131 +568,42 @@ class StringArg(Arg):
 @dataclass
 class CommandArg(Arg):
     def validate(self, value: str) -> bool:
-        return value in commands
+        return value in self.shell.commands
 
     def complete(self, value: str) -> list[str]:
-        return [cmd for cmd in commands if cmd.startswith(value)]
-
-
-@dataclass
-class Command:
-    name: str
-    func: Callable[[list[str], Callable[[str], Any], list[str] | None], Any]
-    description: str = ""
-    usage: str | None = None
-    positional_args: list[Arg] = field(default_factory=list)
-    named_args: dict[str, Arg] = field(default_factory=dict)
-    flags: set[str] = field(default_factory=set)
-
-    def __post_init__(self):
-        if self.usage is None:
-            self.usage = self.name
-
-
-commands: dict[str, Command] = {}
-
-
-def cmd(
-    name: str,
-    description: str = "",
-    usage: str | None = None,
-    positional_args: list[Arg] | None = None,
-    named_args: dict[str, Arg] | None = None,
-    flags: set[str] | None = None,
-):
-
-    def decorator(
-        func: Callable[[list[str], Callable[[str], Any], list[str] | None], Any],
-    ):
-        commands[name] = Command(
-            name,
-            func,
-            description,
-            usage,
-            list(positional_args or []),
-            dict(named_args or {}),
-            set(flags or set()),
-        )
-        return func
-
-    return decorator
-
-
-T = TypeVar("T", File, Folder)
-
-
-@overload
-def get(
-    name: str,
-    expected_type: type[T],
-    make_if_not_found: bool = False,
-    bypass_access: bool = False,
-) -> T | None: ...
-
-
-@overload
-def get(
-    name: str,
-    expected_type: type[File | Folder],
-    make_if_not_found: bool = False,
-    bypass_access: bool = False,
-) -> File | Folder | None: ...
-
-
-def get(
-    name: str,
-    expected_type: type[T] | type[File | Folder],
-    make_if_not_found: bool = False,
-    bypass_access: bool = False,
-) -> T | File | Folder | None:
-    content = cwd.retrieve_path(
-        name,
-        root,
-        make_if_not_found,
-        prefer=expected_type if expected_type is not (File | Folder) else None,
-    )
-    if isinstance(content, expected_type) and (bypass_access or content.can_view()):
-        return content
-    return None
-    # content = cwd.retrieve_path(
-    #     name,
-    #     cwd,
-    #     prefer=expected_type if expected_type is not (File | Folder) else None,
-    # )
-    # if isinstance(content, expected_type):
-    #     return content
-    # content = cwd.retrieve_path(
-    #     name,
-    #     root,
-    #     prefer=expected_type if expected_type is not (File | Folder) else None,
-    # )
-    # if isinstance(content, expected_type):
-    #     return content
-    # return None
+        return [cmd for cmd in self.shell.commands if cmd.startswith(value)]
 
 
 class StopExecution(Exception):
     pass
 
 
-@cmd("exit", "Exit the terminal")
+shell = Shell()
+
+
+@shell.cmd("exit", "Exit the terminal")
 def exit_terminal(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     global running
     running = False
 
 
-@cmd(
+@shell.cmd(
     "cd",
     "Change the current directory",
     "cd <folder_name>",
-    positional_args=[PathArg("folder", "Target folder")],
+    positional_args=[PathArg(shell, "folder", "Target folder")],
 )
 def change_directory(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
-    global cwd
     if piped:
         folder_name = piped[0]
     else:
@@ -605,32 +611,40 @@ def change_directory(
             out("Missing folder name.")
             raise StopExecution
         folder_name = args[0]
-    next_folder = get(folder_name, Folder)
+    next_folder = shell.get(folder_name, Folder)
     if next_folder is not None:
-        cwd = next_folder
+        shell.cwd = next_folder
     else:
         out(f"Folder {folder_name} not found.")
         raise StopExecution
 
 
-@cmd("ls", "List the contents of the current directory")
-@access(lambda: current_user in users)
+@shell.cmd("ls", "List the contents of the current directory")
 def list_contents(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
-    for content in cwd.contents:
+    if shell.current_user not in shell.users:
+        out("Access denied.")
+        raise StopExecution
+    for content in shell.cwd.contents:
         if content.can_view():
             out(content.name)
 
 
-@cmd(
+@shell.cmd(
     "rd",
     "Print out the contents of a file",
     "rd <file_name>",
-    positional_args=[PathArg("file", "Target file")],
+    positional_args=[PathArg(shell, "file", "Target file")],
 )
 def read_file(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     if piped:
         file_name = piped[0]
@@ -639,7 +653,7 @@ def read_file(
             out("Missing file name.")
             raise StopExecution
         file_name = args[0]
-    file = get(file_name, File)
+    file = shell.get(file_name, File)
     if file is not None:
         file.for_line(out)
     else:
@@ -647,16 +661,21 @@ def read_file(
         raise StopExecution
 
 
-@cmd(
+@shell.cmd(
     "rn",
     "Rename a file or folder",
     "rn <old_name> <new_name>",
     positional_args=[
-        PathArg("old", "Target file or folder"),
-        StringArg("new", "New name"),
+        PathArg(shell, "old", "Target file or folder"),
+        StringArg(shell, "new", "New name"),
     ],
 )
-def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def rename(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     if len(args) < 1:
         out("Missing original name.")
         raise StopExecution
@@ -667,12 +686,12 @@ def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     old_name = args[0]
     new_name = args[1]
 
-    content = get(old_name, File | Folder)
+    content = shell.get(old_name, File | Folder)
     if content is None:
         out(f"File or folder {old_name} not found.")
         raise StopExecution
 
-    conflict = get(
+    conflict = shell.get(
         content.path.removesuffix(content.name) + new_name,
         File | Folder,
         bypass_access=True,
@@ -684,25 +703,33 @@ def rename(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     content.update_name(new_name)
 
 
-@cmd(
+@shell.cmd(
     "rm",
     "Delete a file or folder",
     "rm <name>",
-    positional_args=[PathArg("name", "Target file or folder")],
+    positional_args=[PathArg(shell, "name", "Target file or folder")],
 )
 @access(lambda: False)
-def _delete(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def _delete(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     pass
 
 
-@cmd(
+@shell.cmd(
     "ex",
     "Execute a file",
     "ex <file_name>",
-    positional_args=[PathArg("file", "Target file")],
+    positional_args=[PathArg(shell, "file", "Target file")],
 )
 def execute_file(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     if piped:
         file_name = piped[0]
@@ -712,7 +739,7 @@ def execute_file(
             raise StopExecution
         file_name = args[0]
 
-    file = get(file_name, File)
+    file = shell.get(file_name, File)
     if file is None:
         out(f"File {file_name} not found.")
         raise StopExecution
@@ -724,13 +751,18 @@ def execute_file(
     file.for_line(lambda line: run_commands(parse_commands(line)))
 
 
-@cmd(
+@shell.cmd(
     "echo",
     "Print a message to the output buffer",
     "echo <message>",
-    positional_args=[StringArg("message", "Message to print")],
+    positional_args=[StringArg(shell, "message", "Message to print")],
 )
-def echo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def echo(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     if piped:
         message = " ".join(piped)
     else:
@@ -741,13 +773,14 @@ def echo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     out(message)
 
 
-@cmd(
+@shell.cmd(
     "find",
     "Find files or folders by name",
     "find <name> [--exact | -e] [--type | -t <file|folder>]",
-    positional_args=[StringArg("name", "Name to search for")],
+    positional_args=[StringArg(shell, "name", "Name to search for")],
     named_args={
         "type": OptionsArg(
+            shell,
             "type",
             "Filter results by type (file or folder)",
             ["file", "folder"],
@@ -755,7 +788,12 @@ def echo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     },
     flags={"exact", "e"},
 )
-def find(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def find(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     # if piped:
     #     name = piped[0]
     # else:
@@ -782,7 +820,7 @@ def find(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
 
     search = positional_args[0] if positional_args else ""
 
-    results = cwd.find(search, has_flag(flags, {"exact", "e"}))
+    results = shell.cwd.find(search, has_flag(flags, {"exact", "e"}))
     # if not results:
     #     out(f"No files or folders found with name {positional_args[0]}.")
     #     raise StopExecution
@@ -805,21 +843,27 @@ def find(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
             out(result.path)
 
 
-@cmd("pwd", "Print the current working directory")
+@shell.cmd("pwd", "Print the current working directory")
 def print_working_directory(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
-    out(cwd.path)
+    out(shell.cwd.path)
 
 
-@cmd(
+@shell.cmd(
     "path",
     "Print the full path of a file or folder",
     "path <name>",
-    positional_args=[PathArg("name", "Target file or folder")],
+    positional_args=[PathArg(shell, "name", "Target file or folder")],
 )
 def print_path(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     if piped:
         name = piped[0]
@@ -829,24 +873,27 @@ def print_path(
             raise StopExecution
         name = args[0]
 
-    content = get(name, File | Folder)
+    content = shell.get(name, File | Folder)
     if content is None:
         out(f"File or folder {name} not found.")
     else:
         out(content.path)
 
 
-@cmd(
+@shell.cmd(
     "filter",
     "Filter the output of a command by a keyword",
     "filter <keyword> [--exact | -e]",
-    positional_args=[StringArg("keyword", "Keyword to filter by")],
+    positional_args=[StringArg(shell, "keyword", "Keyword to filter by")],
     named_args={
-        "exact": Arg("exact", "Filter for an exact match"),
+        "exact": Arg(shell, "exact", "Filter for an exact match"),
     },
 )
 def filter_output(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     if piped is None:
         out("No input to filter.")
@@ -869,31 +916,33 @@ def filter_output(
                 out(line)
 
 
-@cmd(
+@shell.cmd(
     "mk",
     "Create a new file",
     "mk <file_name>",
-    positional_args=[PathArg("file", "Target file")],
+    positional_args=[PathArg(shell, "file", "Target file")],
 )
-@access(is_superuser)
 def create_file(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
 ):
+    if not shell.is_superuser():
+        out("Access denied.")
+        raise StopExecution
     if len(args) < 1:
         out("Missing file name.")
         raise StopExecution
 
     file_name = args[0]
 
-    conflict = get(file_name, File)
+    conflict = shell.get(file_name, File)
     if conflict is not None:
         out(f"A file named {file_name} already exists.")
         raise StopExecution
 
     path = "/".join(file_name.split("/")[:-1])
-    parent = get(path, Folder, True) if path else cwd
+    parent = shell.get(path, Folder, True) if path else shell.cwd
     if parent is None:
         out(f"Parent folder {path} not found.")
         raise StopExecution
@@ -902,14 +951,14 @@ def create_file(
     parent.add_content(new_file)
 
 
-@cmd(
+@shell.cmd(
     "mkdir",
     "Create a new folder",
     "mkdir <folder_name>",
-    positional_args=[PathArg("folder", "Target folder")],
+    positional_args=[PathArg(shell, "folder", "Target folder")],
 )
-@access(is_superuser)
 def create_folder(
+    shell: Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -920,13 +969,13 @@ def create_folder(
 
     folder_name = args[0]
 
-    conflict = get(folder_name, Folder)
+    conflict = shell.get(folder_name, Folder)
     if conflict is not None:
         out(f"A folder named {folder_name} already exists.")
         raise StopExecution
 
     path = "/".join(folder_name.split("/")[:-1])
-    parent = get(path, Folder, True) if path else cwd
+    parent = shell.get(path, Folder, True) if path else shell.cwd
     if parent is None:
         out(f"Parent folder {path} not found.")
         raise StopExecution
@@ -935,31 +984,38 @@ def create_folder(
     parent.add_content(new_folder)
 
 
-@cmd("su", "Toggle superuser mode")
+@shell.cmd("su", "Toggle superuser mode")
 # @access(lambda: input("Enter superuser password: ") == "root")
 def toggle_superuser(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
-    global superuser
-    if not superuser and input("Enter superuser password: ") != "root":
+    if not shell.superuser and input("Enter superuser password: ") != "root":
         out("Incorrect password.")
         raise StopExecution
-    superuser = not superuser
-    out(f"Superuser mode {'enabled' if superuser else 'disabled'}.")
+    shell.superuser = not shell.superuser
+    out(f"Superuser mode {'enabled' if shell.superuser else 'disabled'}.")
 
 
-@cmd(
+@shell.cmd(
     "sudo",
     "Run a command with superuser privileges",
     "sudo <command>",
-    positional_args=[StringArg("command", "Command to run")],
+    positional_args=[StringArg(shell, "command", "Command to run")],
 )
 @access(lambda: input("Enter superuser password: ") == "root")
-def sudo(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def sudo(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     if len(args) < 1:
         out("Missing command.")
         raise StopExecution
-    with elevated():
+    with shell.elevated():
         _run_command(args[0], args[1:], out, piped)
 
 
@@ -968,22 +1024,30 @@ notes: list[str] = [
 ]
 
 
-@cmd(
+@shell.cmd(
     "note",
     "Take a note",
     "note <note_content>",
-    positional_args=[StringArg("content", "Content of the note")],
+    positional_args=[StringArg(shell, "content", "Content of the note")],
 )
-def note(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def note(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     if len(args) < 1:
         out("Missing note content.")
         raise StopExecution
     notes.append(" ".join(args))
 
 
-@cmd("notes", "List all notes")
+@shell.cmd("notes", "List all notes")
 def list_notes(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     if len(notes) == 0:
         out("No notes found.")
@@ -992,17 +1056,24 @@ def list_notes(
             out(f"{i}. {note}")
 
 
-@cmd(
+@shell.cmd(
     "lock",
     "Lock a file or folder",
     "lock <name> [password]",
     positional_args=[
-        PathArg("name", "Target file or folder"),
-        StringArg("password", "Password to lock with"),
+        PathArg(shell, "name", "Target file or folder"),
+        StringArg(shell, "password", "Password to lock with"),
     ],
 )
-@access(is_superuser)
-def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def lock(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
+    if not shell.is_superuser():
+        out("Access denied.")
+        raise StopExecution
     if len(args) < 1:
         out("Missing name.")
         raise StopExecution
@@ -1010,7 +1081,7 @@ def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
     name = args[0]
     password = args[1] if len(args) > 1 else None
 
-    content = get(name, File | Folder)
+    content = shell.get(name, File | Folder)
     if content is None:
         out(f"File or folder {name} not found.")
         raise StopExecution
@@ -1019,20 +1090,25 @@ def lock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = N
         out(f"File or folder {name} is already locked.")
         raise StopExecution
 
-    content.access.view(is_superuser)
+    content.access.view(shell.is_superuser)
     content.data["password"] = password or input("Enter password to lock: ")
 
 
-@cmd(
+@shell.cmd(
     "unlock",
     "Unlock a file or folder",
     "unlock <name> [password]",
     positional_args=[
-        PathArg("name", "Target file or folder"),
-        StringArg("password", "Password to unlock with"),
+        PathArg(shell, "name", "Target file or folder"),
+        StringArg(shell, "password", "Password to unlock with"),
     ],
 )
-def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def unlock(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     if len(args) < 1:
         out("Missing name.")
         raise StopExecution
@@ -1040,7 +1116,7 @@ def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     name = args[0]
     password = args[1] if len(args) > 1 else input("Enter password to unlock: ")
 
-    content = get(name, File | Folder, bypass_access=True)
+    content = shell.get(name, File | Folder, bypass_access=True)
     if content is None:
         out(f"File or folder {name} not found.")
         raise StopExecution
@@ -1057,14 +1133,17 @@ def unlock(args: list[str], out: Callable[[str], Any], piped: list[str] | None =
     content.access = content.access.view(lambda: True)
 
 
-@cmd(
+@shell.cmd(
     "for",
     "Run a command for each line of input",
     "for <command>",
-    positional_args=[CommandArg("command", "Command to run")],
+    positional_args=[CommandArg(shell, "command", "Command to run")],
 )
 def for_each_line(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     if len(args) < 1:
         out("Missing command.")
@@ -1077,37 +1156,47 @@ def for_each_line(
         _run_command(command, args, out, [line])
 
 
-@cmd(
+@shell.cmd(
     "help",
     "Show this help message",
     "help [command]",
-    positional_args=[CommandArg("command", "Command to show help for")],
+    positional_args=[CommandArg(shell, "command", "Command to show help for")],
 )
-def help(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def help(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     if len(args) > 0:
         command_name = args[0]
-        if command_name in commands:
-            command = commands[command_name]
+        if command_name in shell.commands:
+            command = shell.commands[command_name]
             out(f"{command.name}: {command.description} ({command.usage})")
         else:
             out(f"Unknown command: {command_name}")
     else:
         out("Available commands:")
-        for command in commands.values():
+        for command in shell.commands.values():
             out(f"{command.name}: {command.description} ({command.usage})")
         out("")
 
 
-@cmd(
+@shell.cmd(
     "login",
     "Login as a user",
     "login <username> [password]",
     positional_args=[
-        OptionsArg("username", "Username", options=list(users.keys())),
-        StringArg("password", "Password"),
+        OptionsArg(shell, "username", "Username", options=list(users.keys())),
+        StringArg(shell, "password", "Password"),
     ],
 )
-def login(args: list[str], out: Callable[[str], Any], piped: list[str] | None = None):
+def login(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
     global current_user
     if len(args) < 1:
         out("Missing username.")
@@ -1115,7 +1204,7 @@ def login(args: list[str], out: Callable[[str], Any], piped: list[str] | None = 
 
     username = args[0]
     password = args[1] if len(args) > 1 else input("Enter password: ")
-    if username in users and users[username] == password:
+    if username in shell.users and shell.users[username] == password:
         current_user = username
         out(f"Logged in as {username}.")
     else:
@@ -1123,12 +1212,15 @@ def login(args: list[str], out: Callable[[str], Any], piped: list[str] | None = 
         raise StopExecution
 
 
-@cmd("users", "List all users")
+@shell.cmd("users", "List all users")
 def list_users(
-    args: list[str], out: Callable[[str], Any], piped: list[str] | None = None
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
 ):
     out("Users:")
-    for user in users:
+    for user in shell.users:
         out(f"- {user}")
 
 
@@ -1310,17 +1402,6 @@ def run_command_piping(command: str, out: Callable[[str], Any] = print):
             else:
                 output_buffer.clear()
                 run_command(c.strip(), output_buffer.append, output_buffer)
-
-
-def run_command(
-    command: str, out: Callable[[str], Any] = print, piped: list[str] | None = None
-):
-    cmd_prefix = command.split(" ")[0]
-
-    if cmd_prefix in commands:
-        commands[cmd_prefix].func(get_args(command), out, piped)
-    else:
-        out(f"Unknown command: {cmd_prefix}")
 
 
 def _run_command(
