@@ -137,17 +137,17 @@ class Command:
 
 
 class Shell:
-    def __init__(self, root: Folder | None = None):
+    def __init__(
+        self,
+        current_user: str = "",
+        users: dict[str, str] | None = None,
+        root: Folder | None = None,
+    ):
         self.superuser: bool = False
         self.elevation_depth: int = 0
-        self.current_user: str = "temp-628"
+        self.current_user: str = current_user
 
-        self.users: dict[str, str] = {
-            "Jace": "jace_123",
-            "Vance": "a%gj@spd$%GD2D",
-            "guest": "password",
-            "root": "VanguardSystems",
-        }
+        self.users: dict[str, str] = users if users else {}
 
         self.running: bool = True
 
@@ -551,7 +551,15 @@ class StopExecution(Exception):
     pass
 
 
-vanguard_shell = Shell()
+vanguard_shell = Shell(
+    "temp-628",
+    {
+        "Jace": "jace_123",
+        "Vance": "a%gj@spd$%GD2D",
+        "guest": "password",
+        "root": "VanguardSystems",
+    },
+)
 vanguard_shell.set_root(
     Folder(
         "",
@@ -657,7 +665,7 @@ vanguard_shell.set_root(
                                 "keylogger.log",
                                 random.sample(
                                     [
-                                        f"{random.choice(['Jace', 'Vance', 'guest'])}: {"".join(random.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ") for _ in range(random.randint(10, 50)))}"
+                                        f"{random.choice(['Jace', 'Vance', 'guest'])}: {''.join(random.choice('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ') for _ in range(random.randint(10, 50)))}"
                                         for _ in range(9999)
                                     ]
                                     + ["guest: login Vance a%gj@spd$%GD2D"],
@@ -704,15 +712,44 @@ vanguard_shell.set_root(
     )
 )
 
-rocket_shell = Shell()
+rocket_shell = Shell("vanguard", {"vanguard": "", "root": "vanguard"})
 rocket_shell.set_root(Folder("", [File("Hi.txt", ["Hi"])]))
+
+
+existing_shells: list[Shell] = [vanguard_shell, rocket_shell]
 
 
 loaded_shell = vanguard_shell
 
 
-@vanguard_shell.cmd("exit", "Exit the terminal")
-@rocket_shell.cmd("exit", "Exit the terminal")
+def unified_cmd(
+    name: str,
+    description: str = "",
+    usage: str | None = None,
+    positional_args: Callable[[Shell], list[Arg]] | None = None,
+    named_args: Callable[[Shell], dict[str, Arg]] | None = None,
+    flags: set[str] | None = None,
+):
+    def decorator(
+        func: Callable[[Shell, list[str], Callable[[str], Any], list[str] | None], Any],
+    ):
+        for shell in existing_shells:
+            shell.cmd(
+                name,
+                description,
+                usage,
+                positional_args(shell) if positional_args else None,
+                named_args(shell) if named_args else None,
+                flags,
+            )(func)
+        return func
+
+    return decorator
+
+
+# @vanguard_shell.cmd("exit", "Exit the terminal")
+# @rocket_shell.cmd("exit", "Exit the terminal")
+@unified_cmd("exit", "Exit the terminal")
 def exit_terminal(
     shell: Shell,
     args: list[str],
@@ -722,17 +759,23 @@ def exit_terminal(
     shell.running = False
 
 
-@vanguard_shell.cmd(
+# @vanguard_shell.cmd(
+#     "cd",
+#     "Change the current directory",
+#     "cd <folder_name>",
+#     positional_args=[PathArg(vanguard_shell, "folder", "Target folder")],
+# )
+# @rocket_shell.cmd(
+#     "cd",
+#     "Change the current directory",
+#     "cd <folder_name>",
+#     positional_args=[PathArg(rocket_shell, "folder", "Target folder")],
+# )
+@unified_cmd(
     "cd",
     "Change the current directory",
     "cd <folder_name>",
-    positional_args=[PathArg(vanguard_shell, "folder", "Target folder")],
-)
-@rocket_shell.cmd(
-    "cd",
-    "Change the current directory",
-    "cd <folder_name>",
-    positional_args=[PathArg(rocket_shell, "folder", "Target folder")],
+    positional_args=lambda shell: [PathArg(shell, "folder", "Target folder")],
 )
 def change_directory(
     shell: Shell,
@@ -755,8 +798,9 @@ def change_directory(
         raise StopExecution
 
 
-@vanguard_shell.cmd("ls", "List the contents of the current directory")
-@rocket_shell.cmd("ls", "List the contents of the current directory")
+# @vanguard_shell.cmd("ls", "List the contents of the current directory")
+# @rocket_shell.cmd("ls", "List the contents of the current directory")
+@unified_cmd("ls", "List the contents of the current directory")
 def list_contents(
     shell: Shell,
     args: list[str],
@@ -771,17 +815,23 @@ def list_contents(
             out(content.name)
 
 
-@vanguard_shell.cmd(
+# @vanguard_shell.cmd(
+#     "rd",
+#     "Print out the contents of a file",
+#     "rd <file_name>",
+#     positional_args=[PathArg(vanguard_shell, "file", "Target file")],
+# )
+# @rocket_shell.cmd(
+#     "rd",
+#     "Print out the contents of a file",
+#     "rd <file_name>",
+#     positional_args=[PathArg(rocket_shell, "file", "Target file")],
+# )
+@unified_cmd(
     "rd",
     "Print out the contents of a file",
     "rd <file_name>",
-    positional_args=[PathArg(vanguard_shell, "file", "Target file")],
-)
-@rocket_shell.cmd(
-    "rd",
-    "Print out the contents of a file",
-    "rd <file_name>",
-    positional_args=[PathArg(rocket_shell, "file", "Target file")],
+    positional_args=lambda shell: [PathArg(shell, "file", "Target file")],
 )
 def read_file(
     shell: Shell,
@@ -912,14 +962,14 @@ def echo(
     out(message)
 
 
-@vanguard_shell.cmd(
+@unified_cmd(
     "find",
     "Find files or folders by name",
     "find <name> [--exact | -e] [--type | -t <file|folder>]",
-    positional_args=[StringArg(vanguard_shell, "name", "Name to search for")],
-    named_args={
+    positional_args=lambda shell: [StringArg(shell, "name", "Name to search for")],
+    named_args=lambda shell: {
         "type": OptionsArg(
-            vanguard_shell,
+            shell,
             "type",
             "Filter results by type (file or folder)",
             ["file", "folder"],
@@ -1535,11 +1585,14 @@ def parse_commands(commands: str) -> list[ParsedCommand]:
 
 
 def run_shell():
+    history = prompt_toolkit.history.InMemoryHistory()
+    session = prompt_toolkit.PromptSession(history=history)
     while loaded_shell.running:
         try:
             prompt = f"[{loaded_shell.current_user}] {loaded_shell.cwd.path}> "
-            user_input = prompt_toolkit.prompt(
-                prompt, completer=TerminalCompleter(loaded_shell)
+            user_input = session.prompt(
+                prompt,
+                completer=TerminalCompleter(loaded_shell),
             )
             loaded_shell.run_commands(parse_commands(user_input))
         except StopExecution:
