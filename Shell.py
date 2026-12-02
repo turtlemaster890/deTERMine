@@ -12,8 +12,10 @@ from Internals import File, Folder
 
 T = TypeVar("T", File, Folder)
 
+
 class StopExecution(Exception):
     pass
+
 
 class Shell:
     def __init__(
@@ -252,9 +254,6 @@ class Shell:
             out(f"Unknown command: {cmd_prefix}")
 
 
-
-
-
 vanguard_shell = Shell(
     "temp-628",
     {
@@ -268,6 +267,25 @@ vanguard_shell.set_root(
     Folder(
         "",
         [
+            Folder(
+                "_mail",
+                [
+                    File(
+                        "mail_0.txt",
+                        [
+                            "Re: Meeting tomorrow",
+                            "Vance@vanguardsystems.com",
+                            "Jace@vanguardsystems.com",
+                            "jace, ",
+                            "i don't know what Proof you think you've found, but i cAn aSSure you that i have no knoWledge Of any missing foldeR.",
+                            "please stop trying to finD trouble where there IS none.",
+                            "haVe A GoOd daY,",
+                            "vance",
+                        ],
+                    )
+                ],
+                access=AccessBuilder.no_access(vanguard_shell.is_superuser),
+            ),
             Folder(
                 "Desktop",
                 [
@@ -306,9 +324,16 @@ vanguard_shell.set_root(
                                     "Space exploration: $5000",
                                     "Bribes: $10000",
                                 ],
-                                access=AccessBuilder.read_only(
-                                    vanguard_shell.is_superuser
+                                # access=AccessBuilder.read_only(
+                                #     vanguard_shell.is_superuser
+                                # ),
+                                access=AccessBuilder.default()
+                                .write(lambda: False)
+                                .read(
+                                    lambda: vanguard_shell.is_superuser()
+                                    or input("Enter password: ") == "VAGOY"
                                 ),
+                                # data={"password": "VAGOY"},
                             )
                         ],
                         access=AccessBuilder.no_access(vanguard_shell.is_superuser),
@@ -333,9 +358,6 @@ vanguard_shell.set_root(
                             "",
                             "2022-05-17 09:12:05 - User 'Vance' accessed /log/access.log",
                         ],
-                        # access=AccessBuilder.default()
-                        # .read(combine_access(lambda: input("Enter password: ") == "12345"))
-                        # .write(is_superuser),
                     ),
                     File(
                         "error.log",
@@ -419,7 +441,6 @@ vanguard_shell.set_root(
 rocket_shell = Shell("vanguard", {"vanguard": "", "root": "vanguard"})
 rocket_shell.set_root(Folder("", [File("Hi.txt", ["Hi"])]))
 
-
 home_shell = Shell("home", {"home": "", "root": "home"})
 home_shell.set_root(
     Folder(
@@ -431,14 +452,45 @@ home_shell.set_root(
                     File(
                         "mail_0.txt",
                         [
-                            "Re: Meeting tomorrow",
-                            "Vance@vanguardsystems.com",
-                            "Jace@vanguardsystems.com",
-                            "Hey Jace, just a reminder about the meeting tomorrow.",
+                            "ł₦QɄłⱤɎ",
+                            "anon@h389fhs4hgn.zy",
+                            "yalpre@privateeyes.net",
+                            "Hello,",
+                            "I have an important case for you.",
+                            "I have reason to believe that a high level employee",
+                            "at Vanguard Industries has gone missing.",
+                            "This is a very sensitive case, so don't tell anyone.",
+                            "I've managed to get you acccess to a terminal of one of their computers -",
+                            "The password for their guest account is 'password'.",
+                            "You can access the terminal by running 'sh vanguard'.",
+                            "Good luck.",
                         ],
-                    )
+                        data={
+                            "responses": {
+                                "I'm on it.": [
+                                    "rn /_mail/mail_on_it /_mail/mail_on_it.txt",
+                                    "rr /_mail/mail_0.txt",
+                                ],
+                                "No thanks.": [
+                                    "echo Goodbye then.",
+                                    "rr /_mail/mail_0.txt",
+                                ],
+                            }
+                        },
+                    ),
+                    File(
+                        "mail_on_it",
+                        [
+                            "Re: Re: ł₦QɄłⱤɎ",
+                            "anon@h389fhs4hgn.zy",
+                            "yalpre@privateeyes.net",
+                            "Hello,",
+                            "Do you have any updates on the case? I need to know how much",
+                            "the company has spent on space exploration.",
+                        ],
+                    ),
                 ],
-                access=AccessBuilder.no_access(),
+                access=AccessBuilder.no_access(home_shell.is_superuser),
             )
         ],
     )
@@ -459,4 +511,4 @@ shells: dict[str, Shell] = {
     "home": home_shell,
 }
 
-loaded_shell = vanguard_shell
+loaded_shell = home_shell

@@ -15,7 +15,7 @@ from commands.Parser import (
     parse_commands,
 )
 from Internals import File, Folder
-from Shell import Shell, StopExecution, vanguard_shell
+from Shell import Shell, StopExecution, home_shell, vanguard_shell
 
 
 @unified_cmd(
@@ -97,6 +97,10 @@ def read_file(
         PathArg(vanguard_shell, "old", "Target file or folder"),
         StringArg(vanguard_shell, "new", "New name"),
     ],
+)
+@home_shell.cmd(
+    "rn",
+    "",
 )
 def rename(
     shell: Shell,
@@ -409,14 +413,27 @@ def unlock(
 
     if not content.data.get("password"):
         # out(f"File or folder {name} is not locked.")
-        raise StopExecution("File or folder {name} is not locked.")
+        raise StopExecution(f"File or folder {name} is not locked.")
 
     if content.data.get("password") != password:
         # out(f"Incorrect password for {name}.")
-        raise StopExecution("Incorrect password for {name}.")
+        raise StopExecution(f"Incorrect password for {name}.")
 
     content.data["password"] = None
     content.access = content.access.view(lambda: True)
+
+
+@unified_cmd("rr", "")
+def rr(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
+    f = shell.get(args[0], File)
+    if f is None:
+        raise StopExecution
+    del f.data["responses"]
 
 
 def register():

@@ -51,7 +51,8 @@ def filter_output(
                 out(line)
 
 
-@vanguard_shell.cmd("su", "Toggle superuser mode")
+# @vanguard_shell.cmd("su", "Toggle superuser mode")
+@unified_cmd("su", "Toggle superuser mode")
 # @access(lambda: input("Enter superuser password: ") == "root")
 def toggle_superuser(
     shell: Shell.Shell,

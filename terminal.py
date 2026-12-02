@@ -153,8 +153,15 @@ def mail_client(
         builder = WindowBuilder(width, height, "Mail Client")
         builder.add_section("Inbox")
 
+        mails: list[File] = []
+
         for i, content in enumerate(mail_folder.contents):
-            if isinstance(content, File) and i < height - 4:
+            if (
+                isinstance(content, File)
+                and content.name.endswith(".txt")
+                and i < height - 4
+            ):
+                mails.append(content)
                 builder.add_line(f" {i} │ {content.content[0]}")
 
         for line in builder.build():
@@ -168,8 +175,8 @@ def mail_client(
                 return
             try:
                 index = int(user_input)
-                if 0 <= index < len(mail_folder.contents):
-                    email = mail_folder.contents[index]
+                if 0 <= index < len(mails):
+                    email = mails[index]
                     if isinstance(email, File):
                         email_builder = WindowBuilder(
                             width, height, f"Email: {email.content[0]}"
@@ -180,8 +187,43 @@ def mail_client(
                         for line in email.content[3:]:
                             email_builder.add_line(line)
                         print("\n".join(email_builder.build()))
-                        input("Press Enter to return to the mail client...")
-                        break
+                        if "responses" in email.data:
+                            print("\nResponses:")
+                            responses: list[str] = list(email.data["responses"].keys())
+                            for i, response in enumerate(responses, start=1):
+                                print(f"{i}. {response}")
+                            response_input = input(
+                                "Enter the number of the response to send (or 'q' to exit): "
+                            )
+                            if response_input.lower() == "q":
+                                break
+                            try:
+                                response_index = int(response_input) - 1
+                                if 0 <= response_index < len(responses):
+                                    response = responses[response_index]
+                                    print(f"Response sent: {response}")
+                                    mail_folder.add_content(
+                                        File(
+                                            f"mail_{len(mails)}.txt",
+                                            [
+                                                f"Re: {email.content[0]}",
+                                                email.content[2],
+                                                email.content[1],
+                                                response,
+                                            ],
+                                        )
+                                    )
+                                    with shell.elevated():
+                                        for line in email.data["responses"][response]:
+                                            shell.run_commands(parse_commands(line))
+                                    break
+                                else:
+                                    out("Invalid selection.")
+                            except ValueError:
+                                out("Invalid input.")
+                        else:
+                            input("Press Enter to return to the mail client...")
+                            break
                     else:
                         out("Invalid selection.")
                 else:
@@ -214,15 +256,16 @@ def run_shell():
         except KeyboardInterrupt:
             print("\nExiting terminal.")
             break
-        except Exception as e:
-            print(f"Error: {e}")
+        # except Exception as e:
+        #     print(f"Error: {e}")
 
 
 if __name__ == "__main__":
     os.system("cls||clear")
-    print(
-        "We've gained access to the terminal of a high level computer at Vanguard Industries.\nOne of their employees, Jace, has gone missing - see if you can find any useful information. We've left you a note to get started. Good luck!"
-    )
+    # print(
+    #     "We've gained access to the terminal of a high level computer at Vanguard Industries.\nOne of their employees, Jace, has gone missing - see if you can find any useful information. We've left you a note to get started. Good luck!"
+    # )
+    print("You have new mail! Type 'mail' to check your inbox.")
     # vanguard_shell.run()
     run_shell()
     # print(
