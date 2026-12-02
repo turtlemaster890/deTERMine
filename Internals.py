@@ -1,44 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Self
+from typing import Any
 
-
-class AccessBuilder:
-    def __init__(self):
-        self._read: Callable[[], bool] = lambda: True
-        self._write: Callable[[], bool] = lambda: True
-        self._view: Callable[[], bool] = lambda: True
-
-    def read(self, method: Callable[[], bool]) -> Self:
-        self._read = method
-        return self
-
-    def write(self, method: Callable[[], bool]) -> Self:
-        self._write = method
-        return self
-
-    def view(self, method: Callable[[], bool]) -> Self:
-        self._view = method
-        return self
-
-    @classmethod
-    def default(cls) -> AccessBuilder:
-        return cls()
-
-    @classmethod
-    def no_access(cls, superuser: Callable[[], bool] = lambda: False) -> AccessBuilder:
-        return cls().read(superuser).write(superuser).view(superuser)
-
-    @classmethod
-    def read_only(cls, superuser: Callable[[], bool] = lambda: False) -> AccessBuilder:
-        return cls().read(lambda: True).write(superuser).view(lambda: True)
-
-    @classmethod
-    def superuser_only(
-        cls, superuser: Callable[[], bool] = lambda: False
-    ) -> AccessBuilder:
-        return cls().read(superuser).write(superuser).view(superuser)
+from Access import AccessBuilder
 
 
 class File:

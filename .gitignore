@@ -3,3 +3,4 @@
 /terminal.spec
 /build
 /dist
+*/__pycache__/
