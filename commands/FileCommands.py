@@ -417,3 +417,7 @@ def unlock(
 
     content.data["password"] = None
     content.access = content.access.view(lambda: True)
+
+
+def register():
+    pass

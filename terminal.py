@@ -21,10 +21,13 @@ from Shell import (
 
 running: bool = True
 
+commands.ControlCommands.register()
+commands.FileCommands.register()
+
 
 @unified_cmd("exit", "Exit the terminal")
 def exit_terminal(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -39,7 +42,7 @@ def exit_terminal(
     positional_args=[StringArg(vanguard_shell, "message", "Message to print")],
 )
 def echo(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -66,7 +69,7 @@ notes: list[str] = [
     positional_args=[StringArg(vanguard_shell, "content", "Content of the note")],
 )
 def note(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -79,7 +82,7 @@ def note(
 
 @vanguard_shell.cmd("notes", "List all notes")
 def list_notes(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -135,7 +138,7 @@ class WindowBuilder:
     "Launch the mail client",
 )
 def mail_client(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -187,14 +190,15 @@ def mail_client(
                 out("Invalid input.")
 
 
-
 def run_shell():
     history = prompt_toolkit.history.InMemoryHistory()
     session = prompt_toolkit.PromptSession(history=history)
     while Shell.loaded_shell.running:
         user_input = ""
         try:
-            prompt = f"[{Shell.loaded_shell.current_user}] {Shell.loaded_shell.cwd.path}> "
+            prompt = (
+                f"[{Shell.loaded_shell.current_user}] {Shell.loaded_shell.cwd.path}> "
+            )
             user_input = session.prompt(
                 prompt,
                 completer=TerminalCompleter(Shell.loaded_shell),

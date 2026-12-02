@@ -14,6 +14,7 @@ class ParsedCommand:
     append_output_file: bool = False
     is_piped: bool = False
 
+
 def parse_args(
     args: list[str],
     allowed_flags: set[str] | None = None,
@@ -91,7 +92,7 @@ def parse_args(
 
 @dataclass
 class Arg:
-    shell: Shell
+    shell: Shell.Shell
     name: str
     description: str = ""
 
@@ -139,7 +140,9 @@ class CommandArg(Arg):
 @dataclass
 class Command:
     name: str
-    func: Callable[[Shell, list[str], Callable[[str], Any], list[str] | None], Any]
+    func: Callable[
+        [Shell.Shell, list[str], Callable[[str], Any], list[str] | None], Any
+    ]
     description: str = ""
     usage: str | None = None
     positional_args: list[Arg] = field(default_factory=list)
@@ -150,11 +153,14 @@ class Command:
         if self.usage is None:
             self.usage = self.name
 
+
 def has_flag(flags: set[str], flag: set[str]) -> bool:
     return any(f in flags for f in flag)
 
+
 def get_args(command: str) -> list[str]:
     return command.split(" ")[1:]
+
 
 def command_is(command: str, prefix: str) -> bool:
     if command.startswith(prefix + " "):

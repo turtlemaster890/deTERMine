@@ -10,12 +10,9 @@ from commands.Parser import Arg, CommandArg, OptionsArg, StringArg, has_flag, pa
 from Shell import (
     StopExecution,
     existing_shells,
-    loaded_shell,
     shells,
     vanguard_shell,
 )
-
-import Shell
 
 
 @vanguard_shell.cmd(
@@ -28,7 +25,7 @@ import Shell
     },
 )
 def filter_output(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -57,7 +54,7 @@ def filter_output(
 @vanguard_shell.cmd("su", "Toggle superuser mode")
 # @access(lambda: input("Enter superuser password: ") == "root")
 def toggle_superuser(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -73,11 +70,11 @@ def toggle_superuser(
     "sudo",
     "Run a command with superuser privileges",
     "sudo <command>",
-    positional_args=[StringArg(vanguard_shell, "command", "Command to run")],
+    positional_args=[CommandArg(vanguard_shell, "command", "Command to run")],
 )
 @access(lambda: input("Enter superuser password: ") == "root")
 def sudo(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -96,7 +93,7 @@ def sudo(
     positional_args=[CommandArg(vanguard_shell, "command", "Command to run")],
 )
 def for_each_line(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -121,7 +118,7 @@ def for_each_line(
     ],
 )
 def help(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -155,7 +152,7 @@ def help(
     ],
 )
 def login(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -176,7 +173,7 @@ def login(
 
 @vanguard_shell.cmd("users", "List all users")
 def list_users(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -196,7 +193,7 @@ def list_users(
     ],
 )
 def change_shell(
-    shell: Shell,
+    shell: Shell.Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
@@ -225,3 +222,7 @@ def change_shell(
     else:
         # out(f"Shell {shell_name} not found.")
         raise StopExecution(f"Shell {shell_name} not found.")
+
+
+def register():
+    pass
