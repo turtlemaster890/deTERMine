@@ -5,6 +5,7 @@ import random
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, TypeVar, overload
 
 import prompt_toolkit
@@ -387,9 +388,10 @@ class Shell:
                             input_buffer if input_buffer else None,
                         )
                     input_buffer = []
-        except StopExecution:
+        except StopExecution as e:
             for line in output_buffer:
                 print(line)
+            raise StopExecution(e)
         except (ValueError, PermissionError) as e:
             print(e)
 
@@ -716,7 +718,10 @@ rocket_shell = Shell("vanguard", {"vanguard": "", "root": "vanguard"})
 rocket_shell.set_root(Folder("", [File("Hi.txt", ["Hi"])]))
 
 
-existing_shells: list[Shell] = [vanguard_shell, rocket_shell]
+existing_shells: dict[Shell, str | None] = {
+    vanguard_shell: None,
+    rocket_shell: "r0ck3t",
+}
 
 
 loaded_shell = vanguard_shell
@@ -793,6 +798,7 @@ def change_directory(
     next_folder = shell.get(folder_name, Folder)
     if next_folder is not None:
         shell.cwd = next_folder
+        log_access(shell, f"accessed {next_folder.path}")
     else:
         out(f"Folder {folder_name} not found.")
         raise StopExecution
@@ -813,6 +819,14 @@ def list_contents(
     for content in shell.cwd.contents:
         if content.can_view():
             out(content.name)
+
+
+def log_access(shell: Shell, message: str, path: str = "/log/access.log"):
+    access_log = shell.get(path, File, bypass_access=True)
+    if access_log is not None:
+        access_log.content.append(
+            f"{datetime.now().strftime("%Y-%m-%d %H:%M:%S")} - User '{shell.current_user}' {message}"
+        )
 
 
 # @vanguard_shell.cmd(
@@ -843,15 +857,16 @@ def read_file(
         file_name = piped[0]
     else:
         if len(args) < 1:
-            out("Missing file name.")
-            raise StopExecution
+            # out("Missing file name.")
+            raise StopExecution("Missing file name.")
         file_name = args[0]
     file = shell.get(file_name, File)
     if file is not None:
+        log_access(shell, f"accessed {file.path}")
         file.for_line(out)
     else:
-        out(f"File {file_name} not found.")
-        raise StopExecution
+        # out(f"File {file_name} not found.")
+        raise StopExecution(f"File {file_name} not found.")
 
 
 @vanguard_shell.cmd(
@@ -870,19 +885,19 @@ def rename(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing original name.")
-        raise StopExecution
+        # out("Missing original name.")
+        raise StopExecution("Missing original name.")
     if len(args) < 2:
-        out("Missing new name.")
-        raise StopExecution
+        # out("Missing new name.")
+        raise StopExecution("Missing new name.")
 
     old_name = args[0]
     new_name = args[1]
 
     content = shell.get(old_name, File | Folder)
     if content is None:
-        out(f"File or folder {old_name} not found.")
-        raise StopExecution
+        # out(f"File or folder {old_name} not found.")
+        raise StopExecution(f"File or folder {old_name} not found.")
 
     conflict = shell.get(
         content.path.removesuffix(content.name) + new_name,
@@ -890,9 +905,10 @@ def rename(
         bypass_access=True,
     )
     if conflict is not None:
-        out(f"A file or folder with name {new_name} already exists.")
-        raise StopExecution
+        # out(f"A file or folder with name {new_name} already exists.")
+        raise StopExecution(f"A file or folder with name {new_name} already exists.")
 
+    log_access(shell, f"renamed {content.path} to {new_name}")
     content.update_name(new_name)
 
 
@@ -928,16 +944,23 @@ def execute_file(
         file_name = piped[0]
     else:
         if len(args) < 1:
-            out("Missing file name.")
-            raise StopExecution
+            # out("Missing file name.")
+            raise StopExecution("Missing file name.")
         file_name = args[0]
 
     file = shell.get(file_name, File)
     if file is None:
-        out(f"File {file_name} not found.")
-        raise StopExecution
+        # out(f"File {file_name} not found.")
+        raise StopExecution(f"File {file_name} not found.")
 
-    file.for_line(lambda line: shell.run_commands(parse_commands(line)))
+    log_access(shell, f"accessed {file.path}")
+    content = file.content
+    # file.for_line(lambda line: shell.run_commands(parse_commands(line)))
+    for line in content:
+        try:
+            shell.run_commands(parse_commands(line))
+        except StopExecution as e:
+            raise StopExecution(f"{line}: {e}")
 
 
 @vanguard_shell.cmd(
@@ -956,8 +979,8 @@ def echo(
         message = " ".join(piped)
     else:
         if len(args) < 1:
-            out("Missing message.")
-            raise StopExecution
+            # out("Missing message.")
+            raise StopExecution("Missing message.")
         message = " ".join(args)
     out(message)
 
@@ -994,8 +1017,10 @@ def find(
     searchType = flag_values.get("type") or flag_values.get("t")
     if searchType:
         if searchType not in {"file", "folder"}:
-            out(f"Invalid type: {searchType}. Must be 'file' or 'folder'.")
-            raise StopExecution
+            # out(f"Invalid type: {searchType}. Must be 'file' or 'folder'.")
+            raise StopExecution(
+                f"Invalid type: {searchType}. Must be 'file' or 'folder'."
+            )
 
         results = [
             result
@@ -1035,13 +1060,14 @@ def print_path(
         name = piped[0]
     else:
         if len(args) < 1:
-            out("Missing name.")
-            raise StopExecution
+            # out("Missing name.")
+            raise StopExecution("Missing name.")
         name = args[0]
 
     content = shell.get(name, File | Folder)
     if content is None:
-        out(f"File or folder {name} not found.")
+        # out(f"File or folder {name} not found.")
+        raise StopExecution(f"File or folder {name} not found.")
     else:
         out(content.path)
 
@@ -1062,8 +1088,8 @@ def filter_output(
     piped: list[str] | None = None,
 ):
     if piped is None:
-        out("No input to filter.")
-        raise StopExecution
+        # out("No input to filter.")
+        raise StopExecution("No input to filter.")
 
     # if len(args) < 1:
     #     out("Missing keyword.")
@@ -1095,27 +1121,27 @@ def create_file(
     piped: list[str] | None = None,
 ):
     if not shell.is_superuser():
-        out("Access denied.")
-        raise StopExecution
+        # out("Access denied.")
+        raise StopExecution("Access denied.")
     if len(args) < 1:
-        out("Missing file name.")
-        raise StopExecution
-
+        # out("Missing file name.")
+        raise StopExecution("Missing file name.")
     file_name = args[0]
 
     conflict = shell.get(file_name, File)
     if conflict is not None:
-        out(f"A file named {file_name} already exists.")
-        raise StopExecution
+        # out(f"A file named {file_name} already exists.")
+        raise StopExecution(f"A file named {file_name} already exists.")
 
     path = "/".join(file_name.split("/")[:-1])
     parent = shell.get(path, Folder, True) if path else shell.cwd
     if parent is None:
-        out(f"Parent folder {path} not found.")
-        raise StopExecution
+        # out(f"Parent folder {path} not found.")
+        raise StopExecution(f"Parent folder {path} not found.")
 
     new_file = File(file_name.split("/")[-1], [])
     parent.add_content(new_file)
+    log_access(shell, f"created file {args[0]}")
 
 
 @vanguard_shell.cmd(
@@ -1131,21 +1157,21 @@ def create_folder(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing folder name.")
-        raise StopExecution
+        # out("Missing folder name.")
+        raise StopExecution("Missing folder name.")
 
     folder_name = args[0]
 
     conflict = shell.get(folder_name, Folder)
     if conflict is not None:
-        out(f"A folder named {folder_name} already exists.")
-        raise StopExecution
+        # out(f"A folder named {folder_name} already exists.")
+        raise StopExecution(f"A folder named {folder_name} already exists.")
 
     path = "/".join(folder_name.split("/")[:-1])
     parent = shell.get(path, Folder, True) if path else shell.cwd
     if parent is None:
-        out(f"Parent folder {path} not found.")
-        raise StopExecution
+        # out(f"Parent folder {path} not found.")
+        raise StopExecution(f"Parent folder {path} not found.")
 
     new_folder = Folder(folder_name.split("/")[-1], [])
     parent.add_content(new_folder)
@@ -1160,8 +1186,8 @@ def toggle_superuser(
     piped: list[str] | None = None,
 ):
     if not shell.superuser and input("Enter superuser password: ") != "root":
-        out("Incorrect password.")
-        raise StopExecution
+        # out("Incorrect password.")
+        raise StopExecution("Incorrect password.")
     shell.superuser = not shell.superuser
     out(f"Superuser mode {'enabled' if shell.superuser else 'disabled'}.")
 
@@ -1180,8 +1206,8 @@ def sudo(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing command.")
-        raise StopExecution
+        # out("Missing command.")
+        raise StopExecution("Missing command.")
     with shell.elevated():
         shell._run_command(args[0], args[1:], out, piped)
 
@@ -1204,8 +1230,8 @@ def note(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing note content.")
-        raise StopExecution
+        # out("Missing note content.")
+        raise StopExecution("Missing note content.")
     notes.append(" ".join(args))
 
 
@@ -1239,23 +1265,23 @@ def lock(
     piped: list[str] | None = None,
 ):
     if not shell.is_superuser():
-        out("Access denied.")
-        raise StopExecution
+        # out("Access denied.")
+        raise StopExecution("Access denied.")
     if len(args) < 1:
-        out("Missing name.")
-        raise StopExecution
+        # out("Missing name.")
+        raise StopExecution("Missing name.")
 
     name = args[0]
     password = args[1] if len(args) > 1 else None
 
     content = shell.get(name, File | Folder)
     if content is None:
-        out(f"File or folder {name} not found.")
-        raise StopExecution
+        # out(f"File or folder {name} not found.")
+        raise StopExecution(f"File or folder {name} not found.")
 
     if content.data.get("password"):
-        out(f"File or folder {name} is already locked.")
-        raise StopExecution
+        # out(f"File or folder {name} is already locked.")
+        raise StopExecution(f"File or folder {name} is already locked.")
 
     content.access.view(shell.is_superuser)
     content.data["password"] = password or input("Enter password to lock: ")
@@ -1277,24 +1303,24 @@ def unlock(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing name.")
-        raise StopExecution
+        # out("Missing name.")
+        raise StopExecution("Missing name.")
 
     name = args[0]
     password = args[1] if len(args) > 1 else input("Enter password to unlock: ")
 
     content = shell.get(name, File | Folder, bypass_access=True)
     if content is None:
-        out(f"File or folder {name} not found.")
-        raise StopExecution
+        # out(f"File or folder {name} not found.")
+        raise StopExecution(f"File or folder {name} not found.")
 
     if not content.data.get("password"):
-        out(f"File or folder {name} is not locked.")
-        raise StopExecution
+        # out(f"File or folder {name} is not locked.")
+        raise StopExecution("File or folder {name} is not locked.")
 
     if content.data.get("password") != password:
-        out(f"Incorrect password for {name}.")
-        raise StopExecution
+        # out(f"Incorrect password for {name}.")
+        raise StopExecution("Incorrect password for {name}.")
 
     content.data["password"] = None
     content.access = content.access.view(lambda: True)
@@ -1313,8 +1339,8 @@ def for_each_line(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing command.")
-        raise StopExecution
+        # out("Missing command.")
+        raise StopExecution("Missing command.")
 
     command = args[0]
     args = args[1:]
@@ -1376,8 +1402,8 @@ def login(
     piped: list[str] | None = None,
 ):
     if len(args) < 1:
-        out("Missing username.")
-        raise StopExecution
+        # out("Missing username.")
+        raise StopExecution("Missing username.")
 
     username = args[0]
     password = args[1] if len(args) > 1 else input("Enter password: ")
@@ -1385,8 +1411,8 @@ def login(
         shell.current_user = username
         out(f"Logged in as {username}.")
     else:
-        out("Invalid username or password.")
-        raise StopExecution
+        # out("Invalid username or password.")
+        raise StopExecution("Invalid username or password.")
 
 
 @vanguard_shell.cmd("users", "List all users")
@@ -1407,24 +1433,33 @@ shells: dict[str, Shell] = {
 }
 
 
-@vanguard_shell.cmd(
+# @vanguard_shell.cmd(
+#     "sh",
+#     "Change shell",
+#     "sh <shell_name>",
+#     positional_args=[
+#         OptionsArg(
+#             vanguard_shell, "shell_name", "Shell name", options=list(shells.keys())
+#         )
+#     ],
+# )
+# @rocket_shell.cmd(
+#     "sh",
+#     "Change shell",
+#     "sh <shell_name>",
+#     positional_args=[
+#         OptionsArg(
+#             rocket_shell, "shell_name", "Shell name", options=list(shells.keys())
+#         )
+#     ],
+# )
+@unified_cmd(
     "sh",
-    "Change shell",
-    "sh <shell_name>",
-    positional_args=[
-        OptionsArg(
-            vanguard_shell, "shell_name", "Shell name", options=list(shells.keys())
-        )
-    ],
-)
-@rocket_shell.cmd(
-    "sh",
-    "Change shell",
-    "sh <shell_name>",
-    positional_args=[
-        OptionsArg(
-            rocket_shell, "shell_name", "Shell name", options=list(shells.keys())
-        )
+    "Switch host shell",
+    "sh <shell_name> [password]",
+    positional_args=lambda shell: [
+        OptionsArg(shell, "shell_name", "Shell name", options=list(shells.keys())),
+        StringArg(shell, "password", "Password for the shell"),
     ],
 )
 def change_shell(
@@ -1435,16 +1470,29 @@ def change_shell(
 ):
     global loaded_shell
     if len(args) < 1:
-        out("Missing shell name.")
-        raise StopExecution
+        # out("Missing shell name.")
+        raise StopExecution("Missing shell name.")
 
     shell_name = args[0]
+
+    password: str | None = None
+    if len(args) > 1:
+        password = args[1]
     if shell_name in shells:
+        shell_to_load = shells[shell_name]
+        if loaded_shell == shell_to_load:
+            # out(f"Shell {shell_name} already loaded.")
+            raise StopExecution(f"Shell {shell_name} already loaded.")
+        if existing_shells[shell_to_load] is not None:
+            password = password or input(f"Enter password for shell {shell_name}: ")
+            if password != existing_shells[shell_to_load]:
+                # out("Incorrect password.")
+                raise StopExecution("Incorrect password.")
         loaded_shell = shells[shell_name]
         out(f"Switched to {shell_name} shell.")
     else:
-        out(f"Shell {shell_name} not found.")
-        raise StopExecution
+        # out(f"Shell {shell_name} not found.")
+        raise StopExecution(f"Shell {shell_name} not found.")
 
 
 def split_pipes_and_strings(command: str) -> list[str]:
@@ -1588,6 +1636,7 @@ def run_shell():
     history = prompt_toolkit.history.InMemoryHistory()
     session = prompt_toolkit.PromptSession(history=history)
     while loaded_shell.running:
+        user_input = ""
         try:
             prompt = f"[{loaded_shell.current_user}] {loaded_shell.cwd.path}> "
             user_input = session.prompt(
@@ -1595,8 +1644,13 @@ def run_shell():
                 completer=TerminalCompleter(loaded_shell),
             )
             loaded_shell.run_commands(parse_commands(user_input))
-        except StopExecution:
-            continue
+        except StopExecution as e:
+            print(f"Error: {e}")
+            log_access(
+                loaded_shell,
+                f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} - {loaded_shell.current_user}> {user_input}: {e}",
+                path="/log/error.log",
+            )
         except KeyboardInterrupt:
             print("\nExiting terminal.")
             break
