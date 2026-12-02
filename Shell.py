@@ -355,8 +355,8 @@ vanguard_shell.set_root(
                         "access.log",
                         [
                             "2022-05-15 13:47:22 - User 'Jace' accessed /Desktop/finances",
-                            "",
                             "2022-05-17 09:12:05 - User 'Vance' accessed /log/access.log",
+                            "2022-05-21 10:15:32 - User 'Vance' switched to shell 'rocket'",
                         ],
                     ),
                     File(
@@ -392,9 +392,10 @@ vanguard_shell.set_root(
                                 random.sample(
                                     [
                                         f"{random.choice(['Jace', 'Vance', 'guest'])}: {''.join(random.choice('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ') for _ in range(random.randint(10, 50)))}"
-                                        for _ in range(9999)
+                                        for _ in range(9998)
                                     ]
-                                    + ["guest: login Vance a%gj@spd$%GD2D"],
+                                    + ["guest: login Vance a%gj@spd$%GD2D"]
+                                    + ["Vance: sh rocket r0ck3t"],
                                     k=10000,
                                 ),
                             ),
@@ -402,8 +403,7 @@ vanguard_shell.set_root(
                                 "journal.log",
                                 [
                                     "2022-05-13: I've set up a keylogger - Hopefully I can catch Vance's password and get into his account.",
-                                    "2022-05-14: I think I got it! His password is a%gj",
-                                    "End of log.",
+                                    "2022-05-14: I think I got it! His password starts with a%gj",
                                 ],
                             ),
                         ],
@@ -468,7 +468,7 @@ home_shell.set_root(
                         data={
                             "responses": {
                                 "I'm on it.": [
-                                    "rn /_mail/mail_on_it /_mail/mail_on_it.txt",
+                                    "rn /_mail/mail_on_it mail_on_it.txt",
                                     "rr /_mail/mail_0.txt",
                                 ],
                                 "No thanks.": [
@@ -487,6 +487,36 @@ home_shell.set_root(
                             "Hello,",
                             "Do you have any updates on the case? I need to know how much",
                             "the company has spent on space exploration.",
+                        ],
+                        data={
+                            "responses": {
+                                "$10000": [
+                                    "echo That doesn't quite lign up with my calculations. Please check again.",
+                                ],
+                                "$1250": [
+                                    "echo That doesn't quite lign up with my calculations. Please check again.",
+                                ],
+                                "$5000": [
+                                    "rn /_mail/mail_rocket_hack mail_rocket_hack.txt",
+                                    "rr /_mail/mail_on_it.txt",
+                                ],
+                            }
+                        },
+                    ),
+                    File(
+                        "mail_rocket_hack",
+                        [
+                            "Re: Re: Re: Re: ł₦QɄłⱤɎ",
+                            "anon@h389fhs4hgn.zy",
+                            "yalpre@privateeyes.net",
+                            "Hello,",
+                            "You've done well to find out how much the company has spent on space exploration.",
+                            "I have reason to believe that information about the company's employees",
+                            "is being stored on a computer in their orbital rocket.",
+                            "I need you to hack into the rocket's computer and find out what you can.",
+                            "There might be something that could help you get into its terminal in the log",
+                            " files on the Vanguard Industries computer.",
+                            "Good luck.",
                         ],
                     ),
                 ],

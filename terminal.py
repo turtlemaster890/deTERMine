@@ -35,11 +35,17 @@ def exit_terminal(
     shell.running = False
 
 
-@vanguard_shell.cmd(
+# @vanguard_shell.cmd(
+#     "echo",
+#     "Print a message to the output buffer",
+#     "echo <message>",
+#     positional_args=[StringArg(vanguard_shell, "message", "Message to print")],
+# )
+@unified_cmd(
     "echo",
     "Print a message to the output buffer",
     "echo <message>",
-    positional_args=[StringArg(vanguard_shell, "message", "Message to print")],
+    positional_args=lambda shell: [StringArg(shell, "message", "Message to print")],
 )
 def echo(
     shell: Shell.Shell,
@@ -155,12 +161,14 @@ def mail_client(
 
         mails: list[File] = []
 
-        for i, content in enumerate(mail_folder.contents):
-            if (
-                isinstance(content, File)
-                and content.name.endswith(".txt")
-                and i < height - 4
-            ):
+        for i, content in enumerate(
+            [
+                file
+                for file in mail_folder.contents
+                if isinstance(file, File) and file.name.endswith(".txt")
+            ]
+        ):
+            if i < height - 4:
                 mails.append(content)
                 builder.add_line(f" {i} │ {content.content[0]}")
 
