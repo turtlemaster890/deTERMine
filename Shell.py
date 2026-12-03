@@ -481,7 +481,7 @@ home_shell.set_root(
                     File(
                         "mail_on_it",
                         [
-                            "Re: Re: ł₦QɄłⱤɎ",
+                            "Updates",
                             "anon@h389fhs4hgn.zy",
                             "yalpre@privateeyes.net",
                             "Hello,",
@@ -506,7 +506,7 @@ home_shell.set_root(
                     File(
                         "mail_rocket_hack",
                         [
-                            "Re: Re: Re: Re: ł₦QɄłⱤɎ",
+                            "Task 2",
                             "anon@h389fhs4hgn.zy",
                             "yalpre@privateeyes.net",
                             "Hello,",
