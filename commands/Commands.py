@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -12,7 +12,7 @@ def unified_cmd(
     name: str,
     description: str = "",
     usage: str | None = None,
-    positional_args: Callable[[Shell], list[Arg]] | None = None,
+    positional_args: Callable[[Shell], Sequence[Arg]] | None = None,
     named_args: Callable[[Shell], dict[str, Arg]] | None = None,
     flags: set[str] | None = None,
 ):
@@ -24,7 +24,7 @@ def unified_cmd(
                 name,
                 description,
                 usage,
-                positional_args(shell) if positional_args else None,
+                list(positional_args(shell)) if positional_args else None,
                 named_args(shell) if named_args else None,
                 flags,
             )(func)

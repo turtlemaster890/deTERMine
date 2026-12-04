@@ -12,10 +12,8 @@ import Shell
 from commands.Commands import log_access, unified_cmd
 from commands.Parser import StringArg, parse_commands
 from Completer import TerminalCompleter
-from Internals import File, Folder
 from Shell import (
     StopExecution,
-    home_shell,
     vanguard_shell,
 )
 
@@ -139,105 +137,105 @@ class WindowBuilder:
         return self.content
 
 
-@home_shell.cmd(
-    "mail",
-    "Launch the mail client",
-)
-def mail_client(
-    shell: Shell.Shell,
-    args: list[str],
-    out: Callable[[str], Any],
-    piped: list[str] | None = None,
-):
-    mail_folder = shell.get("_mail", Folder, bypass_access=True)
-    if mail_folder is None:
-        raise StopExecution("An unexpected error occurred.")
+# @home_shell.cmd(
+#     "mail",
+#     "Launch the mail client",
+# )
+# def mail_client(
+#     shell: Shell.Shell,
+#     args: list[str],
+#     out: Callable[[str], Any],
+#     piped: list[str] | None = None,
+# ):
+#     mail_folder = shell.get("_mail", Folder, bypass_access=True)
+#     if mail_folder is None:
+#         raise StopExecution("An unexpected error occurred.")
 
-    while True:
-        width = 80
-        height = 20
-        builder = WindowBuilder(width, height, "Mail Client")
-        builder.add_section("Inbox")
+#     while True:
+#         width = 80
+#         height = 20
+#         builder = WindowBuilder(width, height, "Mail Client")
+#         builder.add_section("Inbox")
 
-        mails: list[File] = []
+#         mails: list[File] = []
 
-        for i, content in enumerate(
-            [
-                file
-                for file in mail_folder.contents
-                if isinstance(file, File) and file.name.endswith(".txt")
-            ]
-        ):
-            if i < height - 4:
-                mails.append(content)
-                builder.add_line(f" {i} │ {content.content[0]}")
+#         for i, content in enumerate(
+#             [
+#                 file
+#                 for file in mail_folder.contents
+#                 if isinstance(file, File) and file.name.endswith(".txt")
+#             ]
+#         ):
+#             if i < height - 4:
+#                 mails.append(content)
+#                 builder.add_line(f" {i} │ {content.content[0]}")
 
-        for line in builder.build():
-            out(line)
+#         for line in builder.build():
+#             out(line)
 
-        while True:
-            user_input = input(
-                "Enter the number of the email to read (or 'q' to exit): "
-            )
-            if user_input.lower() == "q":
-                return
-            try:
-                index = int(user_input)
-                if 0 <= index < len(mails):
-                    email = mails[index]
-                    if isinstance(email, File):
-                        email_builder = WindowBuilder(
-                            width, height, f"Email: {email.content[0]}"
-                        )
-                        email_builder.add_section(f"From: {email.content[1]}")
-                        email_builder.add_line(f"To: {email.content[2]}", center=True)
-                        email_builder.add_section()
-                        for line in email.content[3:]:
-                            email_builder.add_line(line)
-                        print("\n".join(email_builder.build()))
-                        if "responses" in email.data:
-                            print("\nResponses:")
-                            responses: list[str] = list(email.data["responses"].keys())
-                            for i, response in enumerate(responses, start=1):
-                                print(f"{i}. {response}")
-                            response_input = input(
-                                "Enter the number of the response to send (or 'q' to exit): "
-                            )
-                            if response_input.lower() == "q":
-                                break
-                            try:
-                                response_index = int(response_input) - 1
-                                if 0 <= response_index < len(responses):
-                                    response = responses[response_index]
-                                    print(f"Response sent: {response}")
-                                    mail_folder.add_content(
-                                        File(
-                                            f"mail_{len(mails)}.txt",
-                                            [
-                                                f"Re: {email.content[0]}",
-                                                email.content[2],
-                                                email.content[1],
-                                                response,
-                                            ],
-                                        )
-                                    )
-                                    with shell.elevated():
-                                        for line in email.data["responses"][response]:
-                                            shell.run_commands(parse_commands(line))
-                                    break
-                                else:
-                                    out("Invalid selection.")
-                            except ValueError:
-                                out("Invalid input.")
-                        else:
-                            input("Press Enter to return to the mail client...")
-                            break
-                    else:
-                        out("Invalid selection.")
-                else:
-                    out("Invalid selection.")
-            except ValueError:
-                out("Invalid input.")
+#         while True:
+#             user_input = input(
+#                 "Enter the number of the email to read (or 'q' to exit): "
+#             )
+#             if user_input.lower() == "q":
+#                 return
+#             try:
+#                 index = int(user_input)
+#                 if 0 <= index < len(mails):
+#                     email = mails[index]
+#                     if isinstance(email, File):
+#                         email_builder = WindowBuilder(
+#                             width, height, f"Email: {email.content[0]}"
+#                         )
+#                         email_builder.add_section(f"From: {email.content[1]}")
+#                         email_builder.add_line(f"To: {email.content[2]}", center=True)
+#                         email_builder.add_section()
+#                         for line in email.content[3:]:
+#                             email_builder.add_line(line)
+#                         print("\n".join(email_builder.build()))
+#                         if "responses" in email.data:
+#                             print("\nResponses:")
+#                             responses: list[str] = list(email.data["responses"].keys())
+#                             for i, response in enumerate(responses, start=1):
+#                                 print(f"{i}. {response}")
+#                             response_input = input(
+#                                 "Enter the number of the response to send (or 'q' to exit): "
+#                             )
+#                             if response_input.lower() == "q":
+#                                 break
+#                             try:
+#                                 response_index = int(response_input) - 1
+#                                 if 0 <= response_index < len(responses):
+#                                     response = responses[response_index]
+#                                     print(f"Response sent: {response}")
+#                                     mail_folder.add_content(
+#                                         File(
+#                                             f"mail_{len(mails)}.txt",
+#                                             [
+#                                                 f"Re: {email.content[0]}",
+#                                                 email.content[2],
+#                                                 email.content[1],
+#                                                 response,
+#                                             ],
+#                                         )
+#                                     )
+#                                     with shell.elevated():
+#                                         for line in email.data["responses"][response]:
+#                                             shell.run_commands(parse_commands(line))
+#                                     break
+#                                 else:
+#                                     out("Invalid selection.")
+#                             except ValueError:
+#                                 out("Invalid input.")
+#                         else:
+#                             input("Press Enter to return to the mail client...")
+#                             break
+#                     else:
+#                         out("Invalid selection.")
+#                 else:
+#                     out("Invalid selection.")
+#             except ValueError:
+#                 out("Invalid input.")
 
 
 def run_shell():

@@ -708,7 +708,7 @@ home_shell.set_root(
                                     "rr /_mail/mail_0.txt",
                                 ],
                                 "No thanks.": [
-                                    "echo Goodbye then.",
+                                    # "echo Goodbye then.",
                                     "rr /_mail/mail_0.txt",
                                 ],
                             }
@@ -727,10 +727,10 @@ home_shell.set_root(
                         data={
                             "responses": {
                                 "$10000": [
-                                    "echo That doesn't quite lign up with my calculations. Please check again.",
+                                    # "echo That doesn't quite lign up with my calculations. Please check again.",
                                 ],
                                 "$1250": [
-                                    "echo That doesn't quite lign up with my calculations. Please check again.",
+                                    # "echo That doesn't quite lign up with my calculations. Please check again.",
                                 ],
                                 "$5000": [
                                     "rn /_mail/mail_rocket_hack mail_rocket_hack.txt",

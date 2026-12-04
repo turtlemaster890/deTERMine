@@ -13,6 +13,7 @@ from Shell import (
     shells,
     vanguard_shell,
 )
+from commands.applications.Mail import MailApplication
 
 
 @vanguard_shell.cmd(
@@ -223,6 +224,21 @@ def change_shell(
     else:
         # out(f"Shell {shell_name} not found.")
         raise StopExecution(f"Shell {shell_name} not found.")
+
+
+@unified_cmd(
+    "mail",
+    "Open the mail application",
+    "mail",
+)
+def open_mail(
+    shell: Shell.Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
+    mail_app = MailApplication(shell)
+    mail_app.run()
 
 
 def register():
