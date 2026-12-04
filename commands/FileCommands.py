@@ -472,6 +472,55 @@ def edit_file(
     else:
         raise StopExecution(f"File {file_name} not found.")
 
+    
+@unified_cmd(
+    "tree",
+    "Display the directory as a tree structure",
+    "tree [--depth | -d <n>]"
+)
+def display_tree(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None
+):
+    flags, flag_values, positional_args = parse_args(
+        args, {}, {"depth", "d"}
+    )
+    depth = flag_values.get("depth") or flag_values.get("d")
+
+    def get_contents(folder: Folder, current_depth: int, max_depth: int | None) -> list[str]:
+        if max_depth is not None and current_depth > max_depth:
+            return []
+        output = []
+        viewable_content = [c for c in folder.contents if c.can_view()]
+
+        for i, content in enumerate(viewable_content):
+            is_last = i == len(viewable_content) - 1
+            prefix = "╰╴" if is_last else "├╴"
+            output.append(prefix + content.name)
+            if isinstance(content, Folder):
+                next_lines = get_contents(content, current_depth + 1, max_depth)
+                for line in next_lines:
+                    if is_last:
+                        output.append("  " + line)
+                    else:
+                        output.append("│ " + line)
+        return output
+
+    try:
+        max_depth = int(depth) if depth is not None else None
+    except ValueError:
+        raise StopExecution(f"Invalid depth value {depth}. Must be an integer.")
+
+    tree_lines = get_contents(shell.cwd, 1, max_depth)
+    for line in tree_lines:
+        out(line)
+
+        
+
+                
+
 
 def register():
     pass
