@@ -12,6 +12,7 @@ import Shell
 from commands.Commands import log_access, unified_cmd
 from commands.Parser import StringArg, parse_commands
 from Completer import TerminalCompleter
+from desktop import Desktop
 from Shell import (
     StopExecution,
     vanguard_shell,
@@ -274,3 +275,5 @@ if __name__ == "__main__":
     os.system("cls||clear")
     print("You have new mail! Type 'mail' to check your inbox.")
     run_shell()
+    # desktop = Desktop([Shell.vanguard_shell, Shell.home_shell], default_shell=Shell.home_shell)
+    # desktop.run()

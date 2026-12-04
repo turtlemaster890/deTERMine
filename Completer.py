@@ -7,8 +7,9 @@ if TYPE_CHECKING:
     from Shell import Shell
 
 class TerminalCompleter(Completer):
-    def __init__(self, shell: Shell):
+    def __init__(self, shell: Shell, *args, **kwargs):
         self.shell = shell
+        super().__init__(*args, **kwargs)
 
     def _complete_segment_args(
         self, cmd_name: str, arg_tokens: list[str], has_trailing_space: bool

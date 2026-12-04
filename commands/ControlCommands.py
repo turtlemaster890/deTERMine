@@ -8,6 +8,7 @@ from commands.Commands import (
     unified_cmd,
 )
 from commands.Parser import Arg, CommandArg, OptionsArg, StringArg, has_flag, parse_args
+from desktop import Desktop
 from Shell import (
     StopExecution,
     existing_shells,
@@ -240,6 +241,18 @@ def open_mail(
     mail_app = MailApplication(shell)
     mail_app.run()
 
+@unified_cmd(
+    "dt",
+    "Open the desktop application",
+)
+def open_desktop(
+    shell: Shell.Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
+    desktop_app = Desktop([shell], shell)
+    desktop_app.run()
 
 def register():
     pass

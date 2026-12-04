@@ -197,7 +197,7 @@ class Shell:
         else:
             out(f"Unknown command: {cmd_prefix}")
 
-    def run_commands(self, parsed_commands: list[ParsedCommand]):
+    def run_commands(self, parsed_commands: list[ParsedCommand], out: Callable[[str], Any] = print):
         output_buffer: list[str] = []
         input_buffer: list[str] = []
         try:
@@ -222,22 +222,22 @@ class Shell:
                             else:
                                 file.content = new_lines
                         else:
-                            print(f"File {cmd.output_file} not found.")
+                            out(f"File {cmd.output_file} not found.")
                             raise StopExecution
                     else:
                         self._run_command(
                             cmd.command,
                             cmd.args,
-                            print,
+                            out,
                             input_buffer if input_buffer else None,
                         )
                     input_buffer = []
         except StopExecution as e:
             for line in output_buffer:
-                print(line)
+                out(line)
             raise StopExecution(e)
         except (ValueError, PermissionError) as e:
-            print(e)
+            out(e)
 
     def _run_command(
         self,
