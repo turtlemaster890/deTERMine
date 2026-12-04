@@ -1,7 +1,8 @@
 import os
 
-from prompt_toolkit import Application
 from prompt_toolkit.application import Application
+from prompt_toolkit.document import Document
+from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent
 from prompt_toolkit.layout import (
     Container,
@@ -11,10 +12,27 @@ from prompt_toolkit.layout import (
     VSplit,
     Window,
 )
+from prompt_toolkit.lexers import Lexer
+from prompt_toolkit.styles import Style
 
 from commands.Parser import parse_commands
 from Internals import File, Folder
 from Shell import Shell, StopExecution
+
+
+class LineHighlightLexer(Lexer):
+    def __init__(self, line_numbers: list[int] | int):
+        self.line_numbers = (
+            line_numbers if isinstance(line_numbers, list) else [line_numbers]
+        )
+
+    def lex_document(self, document: Document):
+        def get_line(lineno: int) -> str:
+            if lineno in self.line_numbers:
+                return "class:highlight"
+            return ""
+
+        return get_line
 
 
 class MailApplication(Application):
@@ -75,7 +93,14 @@ class MailApplication(Application):
 
         root_container = self.get_view()
 
-        super().__init__(layout=Layout(root_container), key_bindings=kb)
+        style = Style.from_dict({"highlight": "bg: #36782c"})
+
+        super().__init__(
+            layout=Layout(root_container),
+            key_bindings=kb,
+            style=style,
+            full_screen=True,
+        )
 
     def refresh_layout(self):
         self.layout = Layout(self.get_view())
@@ -91,11 +116,15 @@ class MailApplication(Application):
                 HSplit(
                     [
                         Window(content=control_hints, dont_extend_height=True),
-                        Window(height=1, char="-"),
-                        Window(content=emails, width=30),
+                        Window(height=1, char="─"),
+                        Window(
+                            content=emails,
+                            width=30,
+                            # style="bg:#1a4213"
+                        ),
                     ]
                 ),
-                Window(width=1, char="|"),
+                Window(width=1, char="│"),
                 self.get_current_email_content(),
             ]
         )
@@ -126,19 +155,33 @@ class MailApplication(Application):
         if current_email.data.get("responses"):
             responses: dict[str, list[str]] = current_email.data["responses"]
             response_options = "Responses:\n" + "\n".join(
-                f"{"--> " if self.response_index == i else "    "}{i+1}. {resp}"
+                f"{'--> ' if self.response_index == i else '    '}{i + 1}. {resp}"
                 for i, resp in enumerate(responses.keys())
             )
             return HSplit(
                 [
-                    Window(
-                        FormattedTextControl(
-                            text="\n".join(current_email.content), show_cursor=False
-                        )
+                    VSplit(
+                        [
+                            Window(width=1),
+                            Window(
+                                FormattedTextControl(
+                                    text="\n".join(current_email.content),
+                                    show_cursor=False,
+                                )
+                            ),
+                        ]
                     ),
-                    Window(height=1, char="-"),
-                    Window(
-                        FormattedTextControl(text=response_options, show_cursor=False)
+                    Window(height=1, char="─"),
+                    VSplit(
+                        [
+                            Window(width=1),
+                            Window(
+                                FormattedTextControl(
+                                    text=response_options, show_cursor=False
+                                ),
+                                dont_extend_height=True,
+                            ),
+                        ]
                     ),
                 ]
             )
@@ -148,14 +191,20 @@ class MailApplication(Application):
             )
         )
 
-    def get_email_list(self) -> str:
+    def get_email_list(self) -> FormattedText:
         if not self.mail:
-            return "No emails available."
+            return FormattedText(("class:highlight", "No emails available."))
         email_list = []
         for i, email in enumerate(self.mail):
-            prefix = "-> " if i == self.current_mail_index else "   "
-            email_list.append(f"{prefix}{i}: {email.content[0]}")
-        return "\n".join(email_list)
+            # prefix = "-> " if i == self.current_mail_index else "   "
+            # email_list.append(f"{prefix}{i}: {email.content[0]}")
+            email_list.append(
+                (
+                    "class:highlight" if i == self.current_mail_index else "",
+                    f"{i}: {email.content[0]}" + ("\n" if i < len(self.mail) - 1 else ""),
+                )
+            )
+        return FormattedText(email_list)
 
     def run(self, *args, **kwargs):
         os.system("cls||clear")
