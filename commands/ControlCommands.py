@@ -68,11 +68,11 @@ def toggle_superuser(
     out(f"Superuser mode {'enabled' if shell.superuser else 'disabled'}.")
 
 
-@vanguard_shell.cmd(
+@unified_cmd(
     "sudo",
     "Run a command with superuser privileges",
     "sudo <command>",
-    positional_args=[CommandArg(vanguard_shell, "command", "Command to run")],
+    positional_args=lambda shell: [CommandArg(shell, "command", "Command to run")],
 )
 @access(lambda: input("Enter superuser password: ") == "root")
 def sudo(

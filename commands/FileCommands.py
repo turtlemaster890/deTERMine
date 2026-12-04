@@ -286,11 +286,11 @@ def print_path(
         out(content.path)
 
 
-@vanguard_shell.cmd(
+@unified_cmd(
     "mk",
     "Create a new file",
     "mk <file_name>",
-    positional_args=[PathArg(vanguard_shell, "file", "Target file")],
+    positional_args=lambda shell: [PathArg(shell, "file", "Target file")],
 )
 def create_file(
     shell: Shell,

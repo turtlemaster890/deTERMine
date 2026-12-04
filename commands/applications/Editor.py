@@ -14,6 +14,7 @@ from prompt_toolkit.layout import (
     Layout,
     Window,
 )
+from prompt_toolkit.layout.margins import NumberedMargin, ScrollbarMargin
 from prompt_toolkit.layout.menus import CompletionsMenu
 
 from Completer import TerminalCompleter
@@ -115,7 +116,7 @@ class FileEditor(Application):
         )
         body = HSplit(
             [
-                Window(content=BufferControl(buffer=buf)),
+                Window(content=BufferControl(buffer=buf, focus_on_click=True), left_margins=[NumberedMargin()], right_margins=[ScrollbarMargin()]),
                 Window(height=1, char="-"),
                 Window(content=self.context_window, height=1),
             ]
@@ -131,7 +132,7 @@ class FileEditor(Application):
                 )
             ]
         )
-        super().__init__(layout=Layout(root_container), key_bindings=kb)
+        super().__init__(layout=Layout(root_container), key_bindings=kb, mouse_support=True, full_screen=True)
 
     def run(self, *args, **kwargs):
         os.system("cls||clear")
