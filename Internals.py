@@ -58,6 +58,16 @@ class File:
             return self.parent.can_view() and self.access._view()
         return self.access._view()
 
+    def can_read(self) -> bool:
+        if self.parent:
+            return self.parent.can_read() and self.access._read()
+        return self.access._read()
+
+    def can_write(self) -> bool:
+        if self.parent:
+            return self.parent.can_write() and self.access._write()
+        return self.access._write()
+
     @property
     def extension(self) -> str:
         if "." in self.name:
@@ -249,3 +259,13 @@ class Folder:
         if self.parent:
             return self.parent.can_view() and self.access._view()
         return self.access._view()
+
+    def can_read(self) -> bool:
+        if self.parent:
+            return self.parent.can_read() and self.access._read()
+        return self.access._read()
+
+    def can_write(self) -> bool:
+        if self.parent:
+            return self.parent.can_write() and self.access._write()
+        return self.access._write()

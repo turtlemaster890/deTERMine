@@ -2,6 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 from Access import access
+from commands.applications.Editor import FileEditor
 from commands.Commands import (
     log_access,
     unified_cmd,
@@ -434,6 +435,34 @@ def rr(
     if f is None:
         raise StopExecution
     del f.data["responses"]
+
+
+@unified_cmd(
+    "edit",
+    "Edit a file",
+    "edit <file_name>",
+    positional_args=lambda shell: [PathArg(shell, "file", "Target file")],
+)
+def edit_file(
+    shell: Shell,
+    args: list[str],
+    out: Callable[[str], Any],
+    piped: list[str] | None = None,
+):
+    if len(args) < 1:
+        raise StopExecution("Missing file name.")
+
+    file_name = args[0]
+
+    file = shell.get(file_name, File)
+    if file is not None:
+        if file.can_read() and file.can_write():
+            editor = FileEditor(file, shell=shell)
+            editor.run()
+        else:
+            raise StopExecution(f"Access denied to {file.path}.")
+    else:
+        raise StopExecution(f"File {file_name} not found.")
 
 
 def register():

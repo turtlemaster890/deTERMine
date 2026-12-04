@@ -269,15 +269,10 @@ def run_shell():
 
 
 if __name__ == "__main__":
+    # file = File("test.txt", ["This is a test file.", "It has multiple lines."])
+    # editor = FileEditor(file)
+    # editor.run()
+
     os.system("cls||clear")
-    # print(
-    #     "We've gained access to the terminal of a high level computer at Vanguard Industries.\nOne of their employees, Jace, has gone missing - see if you can find any useful information. We've left you a note to get started. Good luck!"
-    # )
     print("You have new mail! Type 'mail' to check your inbox.")
-    # vanguard_shell.run()
     run_shell()
-    # print(
-    #     parse_commands(
-    #         'echo "Hello, World!" ; echo "This is a test." > output.txt ; echo "Done."'
-    #     )
-    # )
