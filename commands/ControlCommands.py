@@ -3,6 +3,7 @@ from typing import Any
 
 import Shell
 from Access import access
+from commands.applications.Mail import MailApplication
 from commands.Commands import (
     unified_cmd,
 )
@@ -13,7 +14,6 @@ from Shell import (
     shells,
     vanguard_shell,
 )
-from commands.applications.Mail import MailApplication
 
 
 @vanguard_shell.cmd(

@@ -72,7 +72,7 @@ class TerminalCompleter(Completer):
         return [(c, -len(current_token)) for c in candidates]
 
     def get_completions(self, document: Document, complete_event):
-        line_before = document.text_before_cursor
+        line_before = document.current_line_before_cursor
         segment = line_before.rsplit("|", 1)[1] if "|" in line_before else line_before
 
         stripped = segment.lstrip(" ")

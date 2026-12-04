@@ -193,7 +193,7 @@ def execute_file(
 @unified_cmd(
     "find",
     "Find files or folders by name",
-    "find <name> [--exact | -e] [--type | -t <file|folder>]",
+    "find <name> [--exact | -e] [--type | -t <file|folder>] [--from | -f <path>]",
     positional_args=lambda shell: [StringArg(shell, "name", "Name to search for")],
     named_args=lambda shell: {
         "type": OptionsArg(
@@ -202,6 +202,7 @@ def execute_file(
             "Filter results by type (file or folder)",
             ["file", "folder"],
         ),
+        "from": PathArg(shell, "from", "Search from this path")
     },
     flags={"exact", "e"},
 )
@@ -212,12 +213,19 @@ def find(
     piped: list[str] | None = None,
 ):
     flags, flag_values, positional_args = parse_args(
-        args, {"exact", "e"}, {"type", "t"}
+        args, {"exact", "e"}, {"type", "t", "from", "f"}
     )
 
     search = positional_args[0] if positional_args else ""
 
-    results = shell.cwd.find(search, has_flag(flags, {"exact", "e"}))
+    fromFolder = shell.cwd
+    fromPath = flag_values.get("from") or flag_values.get("f")
+    if fromPath:
+        fromFolder = shell.get(fromPath, Folder)
+        if fromFolder is None:
+            raise StopExecution(f"Folder {fromPath} not found.")
+
+    results = fromFolder.find(search, has_flag(flags, {"exact", "e"}))
 
     searchType = flag_values.get("type") or flag_values.get("t")
     if searchType:

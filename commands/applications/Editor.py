@@ -7,11 +7,14 @@ from prompt_toolkit.document import Document
 from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent
 from prompt_toolkit.layout import (
     BufferControl,
+    Float,
+    FloatContainer,
     FormattedTextControl,
     HSplit,
     Layout,
     Window,
 )
+from prompt_toolkit.layout.menus import CompletionsMenu
 
 from Completer import TerminalCompleter
 from Internals import File
@@ -26,6 +29,8 @@ class FileEditor(Application):
         completer: Completer | None = None
 
         extension = file.extension
+        # print(extension, shell)
+        # raise StopExecution(extension, shell)
         if extension == "ex" and shell is not None:
             completer = TerminalCompleter(shell)
 
@@ -108,11 +113,22 @@ class FileEditor(Application):
             completer=completer,
             complete_while_typing=True,
         )
-        root_container = HSplit(
+        body = HSplit(
             [
                 Window(content=BufferControl(buffer=buf)),
                 Window(height=1, char="-"),
                 Window(content=self.context_window, height=1),
+            ]
+        )
+
+        root_container = FloatContainer(
+            content=body,
+            floats=[
+                Float(
+                    xcursor=True,
+                    ycursor=True,
+                    content=CompletionsMenu(max_height=10, scroll_offset=1)
+                )
             ]
         )
         super().__init__(layout=Layout(root_container), key_bindings=kb)
