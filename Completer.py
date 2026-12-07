@@ -6,6 +6,7 @@ from prompt_toolkit.document import Document
 if TYPE_CHECKING:
     from Shell import Shell
 
+
 class TerminalCompleter(Completer):
     def __init__(self, shell: Shell, *args, **kwargs):
         self.shell = shell
@@ -31,7 +32,7 @@ class TerminalCompleter(Completer):
         if completed_tokens and completed_tokens[-1].startswith("--"):
             flag_name = completed_tokens[-1][2:]
             spec = command.named_args.get(flag_name)
-            candidates = spec.complete(current_token) if spec else []
+            candidates = spec.complete(current_token, self.shell) if spec else []
             return [(c, -len(current_token)) for c in candidates]
 
         if current_token.startswith("--"):
@@ -65,7 +66,7 @@ class TerminalCompleter(Completer):
             else None
         )
         candidates = (
-            pos_spec.complete(current_token)
+            pos_spec.complete(current_token, self.shell)
             if pos_spec
             else self.shell._complete_path(current_token)
         )

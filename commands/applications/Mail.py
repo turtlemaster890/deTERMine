@@ -26,7 +26,7 @@ class LineHighlightLexer(Lexer):
             line_numbers if isinstance(line_numbers, list) else [line_numbers]
         )
 
-    def lex_document(self, document: Document): # type: ignore
+    def lex_document(self, document: Document):  # type: ignore
         def get_line(lineno: int) -> str:
             if lineno in self.line_numbers:
                 return "class:highlight"
@@ -165,7 +165,9 @@ class MailApplication(Application):
                             Window(width=1),
                             Window(
                                 FormattedTextControl(
-                                    text="\n".join(current_email.content),
+                                    text="\n".join(
+                                        current_email.get_content(self.shell)
+                                    ),
                                     show_cursor=False,
                                 )
                             ),
@@ -187,7 +189,7 @@ class MailApplication(Application):
             )
         return Window(
             FormattedTextControl(
-                text="\n".join(current_email.content), show_cursor=False
+                text="\n".join(current_email.get_content(self.shell)), show_cursor=False
             )
         )
 
@@ -201,7 +203,8 @@ class MailApplication(Application):
             email_list.append(
                 (
                     "class:highlight" if i == self.current_mail_index else "",
-                    f"{i}: {email.content[0]}" + ("\n" if i < len(self.mail) - 1 else ""),
+                    f"{i}: {email.get_content(self.shell)[0]}"
+                    + ("\n" if i < len(self.mail) - 1 else ""),
                 )
             )
         return FormattedText(email_list)

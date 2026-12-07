@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Any
 
-from Access import access
+# from Access import access
 from commands.applications.Editor import FileEditor
 from commands.Commands import (
     log_access,
@@ -30,6 +30,7 @@ def change_directory(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if piped:
         folder_name = piped[0]
@@ -53,12 +54,13 @@ def list_contents(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if shell.current_user not in shell.users:
         # out("Access denied.")
         raise StopExecution("Access denied.")
     for content in shell.cwd.contents:
-        if content.can_view():
+        if content.can_view(shell):
             out(content.name)
 
 
@@ -73,6 +75,7 @@ def read_file(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if piped:
         file_name = piped[0]
@@ -84,7 +87,7 @@ def read_file(
     file = shell.get(file_name, File)
     if file is not None:
         log_access(shell, f"User '{shell.current_user}' accessed {file.path}")
-        file.for_line(out)
+        file.for_line(out, shell)
     else:
         # out(f"File {file_name} not found.")
         raise StopExecution(f"File {file_name} not found.")
@@ -108,6 +111,7 @@ def rename(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing original name.")
@@ -145,12 +149,13 @@ def rename(
     "rm <name>",
     positional_args=[PathArg(vanguard_shell, "name", "Target file or folder")],
 )
-@access(lambda: False)
+# @access(lambda: False)
 def _delete(
     shell: Shell,
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     pass
 
@@ -166,6 +171,7 @@ def execute_file(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if piped:
         file_name = piped[0]
@@ -181,7 +187,7 @@ def execute_file(
         raise StopExecution(f"File {file_name} not found.")
 
     log_access(shell, f"User '{shell.current_user}' accessed {file.path}")
-    content = file.content
+    content = file.get_content(shell)
     # file.for_line(lambda line: shell.run_commands(parse_commands(line)))
     for line in content:
         try:
@@ -211,6 +217,7 @@ def find(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     flags, flag_values, positional_args = parse_args(
         args, {"exact", "e"}, {"type", "t", "from", "f"}
@@ -243,7 +250,7 @@ def find(
         ]
 
     for result in results:
-        if result.can_view():
+        if result.can_view(shell):
             out(result.path)
     log_access(shell, f"User '{shell.current_user}' searched for {search}")
 
@@ -254,6 +261,7 @@ def print_working_directory(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     out(shell.cwd.path)
 
@@ -269,6 +277,7 @@ def print_path(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if piped:
         name = piped[0]
@@ -297,6 +306,7 @@ def create_file(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if not shell.is_superuser():
         # out("Access denied.")
@@ -333,6 +343,7 @@ def create_folder(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing folder name.")
@@ -369,6 +380,7 @@ def lock(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if not shell.is_superuser():
         # out("Access denied.")
@@ -389,7 +401,7 @@ def lock(
         # out(f"File or folder {name} is already locked.")
         raise StopExecution(f"File or folder {name} is already locked.")
 
-    content.access.view(shell.is_superuser)
+    content.access.view(lambda s: s.is_superuser())
     content.data["password"] = password or input("Enter password to lock: ")
 
 
@@ -407,6 +419,7 @@ def unlock(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing name.")
@@ -429,7 +442,7 @@ def unlock(
         raise StopExecution(f"Incorrect password for {name}.")
 
     content.data["password"] = None
-    content.access = content.access.view(lambda: True)
+    content.access = content.access.view(lambda s: True)
 
 
 @unified_cmd("rr", "")
@@ -438,6 +451,7 @@ def rr(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     f = shell.get(args[0], File)
     if f is None:
@@ -456,6 +470,7 @@ def edit_file(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         raise StopExecution("Missing file name.")
@@ -464,7 +479,7 @@ def edit_file(
 
     file = shell.get(file_name, File)
     if file is not None:
-        if file.can_read() and file.can_write():
+        if file.can_read(shell) and file.can_write(shell):
             editor = FileEditor(file, shell=shell)
             editor.run()
         else:
@@ -481,6 +496,7 @@ def display_tree(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     _, flag_values, _ = parse_args(args, set(), {"depth", "d"})
     depth = flag_values.get("depth") or flag_values.get("d")
@@ -491,7 +507,7 @@ def display_tree(
         if max_depth is not None and current_depth > max_depth:
             return []
         output = []
-        viewable_content = [c for c in folder.contents if c.can_view()]
+        viewable_content = [c for c in folder.contents if c.can_view(shell)]
 
         for i, content in enumerate(viewable_content):
             is_last = i == len(viewable_content) - 1

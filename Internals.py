@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from Access import AccessBuilder
+if TYPE_CHECKING:
+    from Shell import Shell
 
 
 class File:
@@ -43,30 +45,30 @@ class File:
     def matches(self, name: str) -> bool:
         return self.name == name
 
-    def print(self):
-        lines = self.content
+    def print(self, shell: Shell):
+        lines = self.get_content(shell)
         for line in lines:
             print(line)
 
-    def for_line(self, method: Callable[[str], Any]):
-        lines = self.content
+    def for_line(self, method: Callable[[str], Any], shell: Shell):
+        lines = self.get_content(shell)
         for line in lines:
             method(line)
 
-    def can_view(self) -> bool:
+    def can_view(self, shell: Shell) -> bool:
         if self.parent:
-            return self.parent.can_view() and self.access._view()
-        return self.access._view()
+            return self.parent.can_view(shell) and self.access._view(shell)
+        return self.access._view(shell)
 
-    def can_read(self) -> bool:
+    def can_read(self, shell: Shell) -> bool:
         if self.parent:
-            return self.parent.can_read() and self.access._read()
-        return self.access._read()
+            return self.parent.can_read(shell) and self.access._read(shell)
+        return self.access._read(shell)
 
-    def can_write(self) -> bool:
+    def can_write(self, shell: Shell) -> bool:
         if self.parent:
-            return self.parent.can_write() and self.access._write()
-        return self.access._write()
+            return self.parent.can_write(shell) and self.access._write(shell)
+        return self.access._write(shell)
 
     @property
     def extension(self) -> str:
@@ -74,16 +76,14 @@ class File:
             return self.name.split(".")[-1]
         return ""
 
-    @property
-    def content(self) -> list[str]:
-        if self.access._read():
+    def get_content(self, shell: Shell) -> list[str]:
+        if self.access._read(shell):
             return self._content
         else:
             raise PermissionError("Access denied.")
 
-    @content.setter
-    def content(self, new_content: list[str]):
-        if self.access._write():
+    def set_content(self, new_content: list[str], shell: Shell):
+        if self.access._write(shell):
             self._content = new_content
         else:
             raise PermissionError("Access denied.")
@@ -255,17 +255,17 @@ class Folder:
                 results.extend(content.find(name, exact))
         return results
 
-    def can_view(self) -> bool:
+    def can_view(self, shell: Shell) -> bool:
         if self.parent:
-            return self.parent.can_view() and self.access._view()
-        return self.access._view()
+            return self.parent.can_view(shell) and self.access._view(shell)
+        return self.access._view(shell)
 
-    def can_read(self) -> bool:
+    def can_read(self, shell: Shell) -> bool:
         if self.parent:
-            return self.parent.can_read() and self.access._read()
-        return self.access._read()
+            return self.parent.can_read(shell) and self.access._read(shell)
+        return self.access._read(shell)
 
-    def can_write(self) -> bool:
+    def can_write(self, shell: Shell) -> bool:
         if self.parent:
-            return self.parent.can_write() and self.access._write()
-        return self.access._write()
+            return self.parent.can_write(shell) and self.access._write(shell)
+        return self.access._write(shell)

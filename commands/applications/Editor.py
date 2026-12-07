@@ -23,7 +23,7 @@ from Shell import Shell
 
 
 class FileEditor(Application):
-    def __init__(self, file: File, shell: Shell | None = None):
+    def __init__(self, file: File, shell: Shell):
         self.file = file
         self.shell = shell
 
@@ -43,7 +43,7 @@ class FileEditor(Application):
 
         @kb.add("c-s")
         def save_(event: KeyPressEvent):
-            self.file.content = event.app.current_buffer.text.splitlines()
+            self.file.set_content(event.app.current_buffer.text.splitlines(), shell)
             self.context_window.text = f"Saved {self.file.name}."
 
         @kb.add("c-q")
@@ -110,7 +110,7 @@ class FileEditor(Application):
                 self.context_window.text = "Deleted."
 
         buf = Buffer(
-            document=Document(text="\n".join(file.content), cursor_position=0),
+            document=Document(text="\n".join(file.get_content(shell)), cursor_position=0),
             completer=completer,
             complete_while_typing=True,
         )

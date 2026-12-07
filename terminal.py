@@ -12,7 +12,6 @@ import Shell
 from commands.Commands import log_access, unified_cmd
 from commands.Parser import StringArg, parse_commands
 from Completer import TerminalCompleter
-from desktop import Desktop
 from Shell import (
     StopExecution,
     vanguard_shell,
@@ -30,6 +29,7 @@ def exit_terminal(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     shell.running = False
 
@@ -51,6 +51,7 @@ def echo(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if piped:
         message = " ".join(piped)
@@ -78,6 +79,7 @@ def note(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing note content.")
@@ -91,6 +93,7 @@ def list_notes(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(notes) == 0:
         out("No notes found.")
@@ -239,25 +242,26 @@ class WindowBuilder:
 #                 out("Invalid input.")
 
 
+shell = Shell.home_shell.subshell()
+
+
 def run_shell():
     history = prompt_toolkit.history.InMemoryHistory()
     session = prompt_toolkit.PromptSession(history=history)
-    while Shell.loaded_shell.running:
+    while shell.running:
         user_input = ""
         try:
-            prompt = (
-                f"[{Shell.loaded_shell.current_user}] {Shell.loaded_shell.cwd.path}> "
-            )
+            prompt = f"[{shell.current_user}] {shell.cwd.path}> "
             user_input = session.prompt(
                 prompt,
-                completer=TerminalCompleter(Shell.loaded_shell),
+                completer=TerminalCompleter(shell),
             )
-            Shell.loaded_shell.run_commands(parse_commands(user_input))
+            shell.run_commands(parse_commands(user_input))
         except StopExecution as e:
             print(f"Error: {e}")
             log_access(
-                Shell.loaded_shell,
-                f"{Shell.loaded_shell.current_user}> {user_input}: {e}",
+                shell,
+                f"{shell.current_user}> {user_input}: {e}",
                 path="/log/error.log",
             )
         except KeyboardInterrupt:

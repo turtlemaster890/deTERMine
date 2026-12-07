@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+# from asyncio import Event
 from collections.abc import Callable
+from threading import Event, Thread
 
 from prompt_toolkit.application import Application
 from prompt_toolkit.buffer import Buffer
@@ -42,12 +44,16 @@ class MiniTerminal:
         title: str,
         shell: Shell.Shell,
         on_focus: Callable[[MiniTerminal], None],
+        app: Desktop | None = None,
         # focus_filter: Filter,
     ):
         self.title = title
         self.shell = shell
         self.on_focus = on_focus
         # self.focus_filter = focus_filter
+
+        if app:
+            self.app = app
 
         self.output_buffer = Buffer(read_only=True)
         self.input_buffer = Buffer(
@@ -56,6 +62,8 @@ class MiniTerminal:
             completer=TerminalCompleter(self.shell),
             complete_while_typing=True,
         )
+
+        self.input_request: tuple[str, Event, list[str]] | None = None
 
         self.output_control = ClickableBufferControl(
             buffer=self.output_buffer,
@@ -89,7 +97,11 @@ class MiniTerminal:
                                     lambda: [
                                         (
                                             "class:prompt",
-                                            f"[{self.shell.current_user}] {self.shell.cwd.path}> ",
+                                            (
+                                                self.input_request[0]
+                                                if self.input_request is not None
+                                                else f"[{self.shell.current_user}] {self.shell.cwd.path}> "
+                                            ),
                                             self._on_any_mouse_event,
                                         )
                                     ]
@@ -142,16 +154,61 @@ class MiniTerminal:
 
     def _handle_accept(self, buff: Buffer) -> bool:
         cmd = buff.text.strip()
+
+        if self.input_request is not None:
+            self.submit_input(buff.text)
+            return False
+
         if cmd:
             self.append_line(f"$ {cmd}")
-            try:
-                out: list[str] = []
-                self.shell.run_commands(parse_commands(cmd), out.append)
-                if out:
-                    self.append_line("\n".join(out))
-            except StopExecution as e:
-                self.append_line(f"Error: {e}")
-        return False  # Clear input buffer after handling
+
+            def execute():
+                try:
+                    out: list[str] = []
+                    self.shell.run_commands(
+                        parse_commands(cmd),
+                        out.append,
+                        self.get_input,
+                    )
+
+                    if out:
+                        self.append_line("\n".join(out))
+
+                except StopExecution as e:
+                    self.append_line(f"Error: {e}")
+
+            Thread(target=execute, daemon=True).start()
+
+        return False
+
+    def get_input(self, prompt: str = "") -> str:
+        event = Event()
+        result: list[str] = []
+
+        self.input_request = (prompt, event, result)
+        self.input_buffer.reset()
+        self.on_focus(self)
+
+        self.invalidate()
+
+        event.wait()
+
+        self.input_request = None
+        self.invalidate()
+
+        return result[0]
+
+    def submit_input(self, value: str):
+        if self.input_request is None:
+            return
+
+        _, event, result = self.input_request
+        result.append(value)
+        event.set()
+
+    def invalidate(self):
+        if hasattr(self, "app"):
+            self.app.invalidate()
 
 
 def build_tiled_grid(containers: list, max_cols: int = 2):
@@ -236,7 +293,7 @@ class Desktop(Application):
             self.terminals.append(
                 MiniTerminal(
                     f"Terminal {len(self.terminals) + 1}",
-                    self.default_shell,
+                    self.default_shell.subshell(),
                     self._on_terminal_focus,
                     # FocusedFilter(self.default_shell),
                 )
@@ -260,6 +317,9 @@ class Desktop(Application):
             full_screen=True,
             **kwargs,
         )
+
+        for terminal in self.terminals:
+            terminal.app = self
 
     def update_layout(self):
         self._grid = build_tiled_grid([t.container for t in self.terminals])

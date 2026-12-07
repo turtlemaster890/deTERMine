@@ -31,6 +31,7 @@ def filter_output(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if piped is None:
         # out("No input to filter.")
@@ -61,8 +62,9 @@ def toggle_superuser(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
-    if not shell.superuser and input("Enter superuser password: ") != "root":
+    if not shell.superuser and input_func("Enter superuser password: ") != "root":
         # out("Incorrect password.")
         raise StopExecution("Incorrect password.")
     shell.superuser = not shell.superuser
@@ -81,6 +83,7 @@ def sudo(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing command.")
@@ -100,6 +103,7 @@ def for_each_line(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing command.")
@@ -125,6 +129,7 @@ def help(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) > 0:
         command_name = args[0]
@@ -159,13 +164,14 @@ def login(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing username.")
         raise StopExecution("Missing username.")
 
     username = args[0]
-    password = args[1] if len(args) > 1 else input("Enter password: ")
+    password = args[1] if len(args) > 1 else input_func("Enter password: ")
     if username in shell.users and shell.users[username] == password:
         shell.current_user = username
         out(f"Logged in as {username}.")
@@ -180,6 +186,7 @@ def list_users(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     out("Users:")
     for user in shell.users:
@@ -200,6 +207,7 @@ def change_shell(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     if len(args) < 1:
         # out("Missing shell name.")
@@ -212,15 +220,18 @@ def change_shell(
         password = args[1]
     if shell_name in shells:
         shell_to_load = shells[shell_name]
-        if Shell.loaded_shell == shell_to_load:
+        if shell.environment == shell_to_load.environment:
             # out(f"Shell {shell_name} already loaded.")
             raise StopExecution(f"Shell {shell_name} already loaded.")
         if existing_shells[shell_to_load] is not None:
-            password = password or input(f"Enter password for shell {shell_name}: ")
+            password = password or input_func(
+                f"Enter password for shell {shell_name}: "
+            )
             if password != existing_shells[shell_to_load]:
                 # out("Incorrect password.")
                 raise StopExecution("Incorrect password.")
-        Shell.loaded_shell = shells[shell_name]
+        # Shell.loaded_shell = shells[shell_name]
+        shell.switch(shells[shell_name])
         out(f"Switched to {shell_name} shell.")
     else:
         # out(f"Shell {shell_name} not found.")
@@ -237,9 +248,11 @@ def open_mail(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
     mail_app = MailApplication(shell)
     mail_app.run()
+
 
 @unified_cmd(
     "dt",
@@ -250,9 +263,11 @@ def open_desktop(
     args: list[str],
     out: Callable[[str], Any],
     piped: list[str] | None = None,
+    input_func: Callable[[str], str] = input,
 ):
-    desktop_app = Desktop([shell], shell)
+    desktop_app = Desktop([shell.subshell()], shell)
     desktop_app.run()
+
 
 def register():
     pass

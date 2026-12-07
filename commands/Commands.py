@@ -17,7 +17,16 @@ def unified_cmd(
     flags: set[str] | None = None,
 ):
     def decorator(
-        func: Callable[[Shell, list[str], Callable[[str], Any], list[str] | None], Any],
+        func: Callable[
+            [
+                Shell,
+                list[str],
+                Callable[[str], Any],
+                list[str] | None,
+                Callable[[str], str],
+            ],
+            Any,
+        ],
     ):
         for shell in existing_shells:
             shell.cmd(
@@ -36,6 +45,6 @@ def unified_cmd(
 def log_access(shell: Shell, message: str, path: str = "/log/access.log"):
     access_log = shell.get(path, File, bypass_access=True)
     if access_log is not None:
-        access_log.content.append(
+        access_log.get_content(shell).append(
             f"{datetime.now().strftime("%Y-%m-%d %H:%M:%S")} - {message}"
         )

@@ -96,30 +96,21 @@ class Arg:
     name: str
     description: str = ""
 
-    def validate(self, value: str) -> bool:
-        return True
-
-    def complete(self, value: str) -> list[str]:
+    def complete(self, value: str, shell: Shell.Shell) -> list[str]:
         return []
 
 
 @dataclass
 class PathArg(Arg):
-    def validate(self, value: str) -> bool:
-        return self.shell.cwd.retrieve_path(value, self.shell.root) is not None
-
-    def complete(self, value: str) -> list[str]:
-        return self.shell._complete_path(value)
+    def complete(self, value: str, shell: Shell.Shell) -> list[str]:
+        return shell._complete_path(value)
 
 
 @dataclass
 class OptionsArg(Arg):
     options: list[str] = field(default_factory=list)
 
-    def validate(self, value: str) -> bool:
-        return value in self.options
-
-    def complete(self, value: str) -> list[str]:
+    def complete(self, value: str, shell: Shell.Shell) -> list[str]:
         return [opt for opt in self.options if opt.startswith(value)]
 
 
@@ -130,18 +121,23 @@ class StringArg(Arg):
 
 @dataclass
 class CommandArg(Arg):
-    def validate(self, value: str) -> bool:
-        return value in self.shell.commands
 
-    def complete(self, value: str) -> list[str]:
-        return [cmd for cmd in self.shell.commands if cmd.startswith(value)]
+    def complete(self, value: str, shell: Shell.Shell) -> list[str]:
+        return [cmd for cmd in shell.commands if cmd.startswith(value)]
 
 
 @dataclass
 class Command:
     name: str
     func: Callable[
-        [Shell.Shell, list[str], Callable[[str], Any], list[str] | None], Any
+        [
+            Shell.Shell,
+            list[str],
+            Callable[[str], Any],
+            list[str] | None,
+            Callable[[str], str],
+        ],
+        Any,
     ]
     description: str = ""
     usage: str | None = None
