@@ -237,7 +237,7 @@ class Shell:
                 out(line)
             raise StopExecution(e)
         except (ValueError, PermissionError) as e:
-            out(e)
+            out(e) # type: ignore
 
     def _run_command(
         self,

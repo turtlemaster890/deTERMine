@@ -26,7 +26,7 @@ class LineHighlightLexer(Lexer):
             line_numbers if isinstance(line_numbers, list) else [line_numbers]
         )
 
-    def lex_document(self, document: Document):
+    def lex_document(self, document: Document): # type: ignore
         def get_line(lineno: int) -> str:
             if lineno in self.line_numbers:
                 return "class:highlight"
@@ -193,7 +193,7 @@ class MailApplication(Application):
 
     def get_email_list(self) -> FormattedText:
         if not self.mail:
-            return FormattedText(("class:highlight", "No emails available."))
+            return FormattedText([("class:highlight", "No emails available.")])
         email_list = []
         for i, email in enumerate(self.mail):
             # prefix = "-> " if i == self.current_mail_index else "   "

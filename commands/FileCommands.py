@@ -202,7 +202,7 @@ def execute_file(
             "Filter results by type (file or folder)",
             ["file", "folder"],
         ),
-        "from": PathArg(shell, "from", "Search from this path")
+        "from": PathArg(shell, "from", "Search from this path"),
     },
     flags={"exact", "e"},
 )
@@ -472,24 +472,22 @@ def edit_file(
     else:
         raise StopExecution(f"File {file_name} not found.")
 
-    
+
 @unified_cmd(
-    "tree",
-    "Display the directory as a tree structure",
-    "tree [--depth | -d <n>]"
+    "tree", "Display the directory as a tree structure", "tree [--depth | -d <n>]"
 )
 def display_tree(
     shell: Shell,
     args: list[str],
     out: Callable[[str], Any],
-    piped: list[str] | None = None
+    piped: list[str] | None = None,
 ):
-    flags, flag_values, positional_args = parse_args(
-        args, {}, {"depth", "d"}
-    )
+    _, flag_values, _ = parse_args(args, set(), {"depth", "d"})
     depth = flag_values.get("depth") or flag_values.get("d")
 
-    def get_contents(folder: Folder, current_depth: int, max_depth: int | None) -> list[str]:
+    def get_contents(
+        folder: Folder, current_depth: int, max_depth: int | None
+    ) -> list[str]:
         if max_depth is not None and current_depth > max_depth:
             return []
         output = []
@@ -516,10 +514,6 @@ def display_tree(
     tree_lines = get_contents(shell.cwd, 1, max_depth)
     for line in tree_lines:
         out(line)
-
-        
-
-                
 
 
 def register():
