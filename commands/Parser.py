@@ -145,6 +145,8 @@ class Command:
     named_args: dict[str, Arg] = field(default_factory=dict)
     flags: set[str] = field(default_factory=set)
 
+    named_arg_aliases: dict[str, Arg] = field(default_factory=dict)
+
     def __post_init__(self):
         if self.usage is None:
             self.usage = self.name

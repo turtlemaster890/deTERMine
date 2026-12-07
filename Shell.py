@@ -87,7 +87,7 @@ class Shell:
         description: str = "",
         usage: str | None = None,
         positional_args: list[Arg] | None = None,
-        named_args: dict[str, Arg] | None = None,
+        named_args: dict[tuple[str, ...] | str, Arg] | None = None,
         flags: set[str] | None = None,
     ):
 
@@ -103,14 +103,26 @@ class Shell:
                 Any,
             ],
         ):
+            aliases = {}
+            nargs = {}
+            if named_args:
+                for arg in named_args:
+                    if isinstance(arg, tuple) and len(arg) > 1:
+                        for alias in arg[1:]:
+                            aliases[alias] = named_args[arg]
+                        nargs[arg[0]] = named_args[arg]
+                    elif isinstance(arg, tuple) and len(arg) == 1:
+                        nargs[arg[0]] = named_args[arg]
+
             self.commands[name] = Command(
                 name,
                 func,
                 description,
                 usage,
                 list(positional_args or []),
-                dict(named_args or {}),
+                dict(nargs or {}),  # type: ignore
                 set(flags or set()),
+                aliases,
             )
             return func
 

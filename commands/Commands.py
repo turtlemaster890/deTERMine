@@ -13,7 +13,7 @@ def unified_cmd(
     description: str = "",
     usage: str | None = None,
     positional_args: Callable[[Shell], Sequence[Arg]] | None = None,
-    named_args: Callable[[Shell], dict[str, Arg]] | None = None,
+    named_args: Callable[[Shell], dict[tuple[str, ...] | str, Arg]] | None = None,
     flags: set[str] | None = None,
 ):
     def decorator(

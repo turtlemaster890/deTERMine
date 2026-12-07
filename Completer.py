@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING
 from prompt_toolkit.completion import Completer, Completion
 from prompt_toolkit.document import Document
 
+from commands.Parser import Arg
+
 if TYPE_CHECKING:
     from Shell import Shell
 
@@ -35,6 +37,12 @@ class TerminalCompleter(Completer):
             candidates = spec.complete(current_token, self.shell) if spec else []
             return [(c, -len(current_token)) for c in candidates]
 
+        if completed_tokens and completed_tokens[-1].startswith("-"):
+            flag_name = completed_tokens[-1][1:]
+            spec = command.named_arg_aliases.get(flag_name)
+            candidates = spec.complete(current_token, self.shell) if spec else []
+            return [(c, -len(current_token)) for c in candidates]
+
         if current_token.startswith("--"):
             flag_candidates = [
                 f"--{name}"
@@ -42,6 +50,15 @@ class TerminalCompleter(Completer):
                 if f"--{name}".startswith(current_token)
             ]
             return [(c, -len(current_token)) for c in flag_candidates]
+
+        if current_token.startswith("-"):
+            alias_candidates = [
+                f"-{alias}"
+                for alias in list(command.named_arg_aliases)
+                + [flag for flag in command.flags if len(flag) == 1]
+                if f"-{alias}".startswith(current_token)
+            ]
+            return [(c, -len(current_token)) for c in alias_candidates]
 
         pos_index = 0
         i = 0
@@ -53,6 +70,18 @@ class TerminalCompleter(Completer):
                     i += 2
                     continue
                 if flag_name in command.flags:
+                    i += 1
+                    continue
+                i += 1
+                continue
+            if tok.startswith("-"):
+                alias_name = tok[1:]
+                if alias_name in command.named_arg_aliases:
+                    spec = command.named_arg_aliases[alias_name]
+                    if isinstance(spec, Arg) and i + 1 < len(completed_tokens):
+                        i += 2
+                        continue
+                if alias_name in command.flags:
                     i += 1
                     continue
                 i += 1

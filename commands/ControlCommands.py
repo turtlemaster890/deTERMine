@@ -23,7 +23,7 @@ from Shell import (
     "filter <keyword> [--exact | -e]",
     positional_args=[StringArg(vanguard_shell, "keyword", "Keyword to filter by")],
     named_args={
-        "exact": Arg(vanguard_shell, "exact", "Filter for an exact match"),
+        ("--exact", "-e"): Arg(vanguard_shell, "exact", "Filter for an exact match"),
     },
 )
 def filter_output(

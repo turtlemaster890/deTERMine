@@ -202,13 +202,13 @@ def execute_file(
     "find <name> [--exact | -e] [--type | -t <file|folder>] [--from | -f <path>]",
     positional_args=lambda shell: [StringArg(shell, "name", "Name to search for")],
     named_args=lambda shell: {
-        "type": OptionsArg(
+        ("type", "t"): OptionsArg(
             shell,
             "type",
             "Filter results by type (file or folder)",
             ["file", "folder"],
         ),
-        "from": PathArg(shell, "from", "Search from this path"),
+        ("from", "f"): PathArg(shell, "from", "Search from this path"),
     },
     flags={"exact", "e"},
 )
