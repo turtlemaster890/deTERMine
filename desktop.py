@@ -5,7 +5,7 @@ from collections.abc import Callable
 from prompt_toolkit.application import Application
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.document import Document
-from prompt_toolkit.filters import Filter, has_completions, has_focus
+from prompt_toolkit.filters import has_completions, has_focus
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import Float, Layout, Window
 from prompt_toolkit.layout.containers import (
@@ -15,7 +15,6 @@ from prompt_toolkit.layout.containers import (
     VSplit,
 )
 from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
-from prompt_toolkit.layout.dimension import Dimension
 from prompt_toolkit.layout.margins import ScrollbarMargin
 from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.mouse_events import MouseEventType
@@ -36,18 +35,19 @@ class ClickableBufferControl(BufferControl):
             self._on_mouse(mouse_event)
         return super().mouse_handler(mouse_event)
 
+
 class MiniTerminal:
     def __init__(
         self,
         title: str,
         shell: Shell.Shell,
         on_focus: Callable[[MiniTerminal], None],
-        focus_filter: Filter,
+        # focus_filter: Filter,
     ):
         self.title = title
         self.shell = shell
         self.on_focus = on_focus
-        self.focus_filter = focus_filter
+        # self.focus_filter = focus_filter
 
         self.output_buffer = Buffer(read_only=True)
         self.input_buffer = Buffer(
@@ -57,15 +57,21 @@ class MiniTerminal:
             complete_while_typing=True,
         )
 
-        self.output_control = ClickableBufferControl(buffer=self.output_buffer, focusable=False, on_mouse=self._on_any_mouse_event)
-        self.input_control = ClickableBufferControl(buffer=self.input_buffer, focusable=True, on_mouse=self._on_any_mouse_event)
+        self.output_control = ClickableBufferControl(
+            buffer=self.output_buffer,
+            focusable=False,
+            on_mouse=self._on_any_mouse_event,
+        )
+        self.input_control = ClickableBufferControl(
+            buffer=self.input_buffer, focusable=True, on_mouse=self._on_any_mouse_event
+        )
 
         self.container = FloatContainer(
             content=HSplit(
                 [
                     Window(
                         height=1,
-                        content=FormattedTextControl(self._title_fragments),
+                        content=FormattedTextControl(self._title_fragments),  # type: ignore
                         style="class:titlebar",
                     ),
                     Window(
@@ -79,7 +85,15 @@ class MiniTerminal:
                             Window(
                                 # width=3,
                                 dont_extend_width=True,
-                                content=FormattedTextControl(lambda: [("class:prompt", f"[{self.shell.current_user}] {self.shell.cwd.path}> ", self._on_any_mouse_event)]),
+                                content=FormattedTextControl(
+                                    lambda: [
+                                        (
+                                            "class:prompt",
+                                            f"[{self.shell.current_user}] {self.shell.cwd.path}> ",
+                                            self._on_any_mouse_event,
+                                        )
+                                    ]
+                                ),
                                 # mouse_handler=self._on_any_mouse_event
                             ),
                             Window(height=1, content=self.input_control),
@@ -94,7 +108,9 @@ class MiniTerminal:
                     ycursor=True,
                     content=CompletionsMenu(
                         # menu_filter,
-                        max_height=10, scroll_offset=1, extra_filter=has_focus(self.input_control)
+                        max_height=10,
+                        scroll_offset=1,
+                        extra_filter=has_focus(self.input_control),
                     ),
                     # mouse_handler=self._on_any_mouse_event
                 )
@@ -112,7 +128,7 @@ class MiniTerminal:
     def _on_any_mouse_event(self, mouse_event):
         if mouse_event.event_type == MouseEventType.MOUSE_DOWN:
             self.on_focus(self)
-        
+
         return NotImplemented
 
     def append_line(self, text: str):
@@ -172,12 +188,13 @@ def build_tiled_grid(containers: list, max_cols: int = 2):
     )
 
 
-class FocusedFilter(Filter):
-    def __init__(self, shell: Shell.Shell):
-        self.shell = shell
+# class FocusedFilter(Filter):
+#     def __init__(self, terminal: MiniTerminal, desktop: Desktop):
+#         self.terminal = terminal
+#         self.desktop = desktop
 
-    def __call__(self) -> bool:
-        return self.shell == self.current_terminal.shell
+#     def __call__(self) -> bool:
+#         return self.terminal == self.desktop.current_terminal
 
 
 class Desktop(Application):
@@ -192,7 +209,7 @@ class Desktop(Application):
                     f"Terminal {len(self.terminals) + 1}",
                     shell,
                     self._on_terminal_focus,
-                    FocusedFilter(shell),
+                    # FocusedFilter(),
                 )
             )
 
@@ -221,7 +238,7 @@ class Desktop(Application):
                     f"Terminal {len(self.terminals) + 1}",
                     self.default_shell,
                     self._on_terminal_focus,
-                    FocusedFilter(self.default_shell),
+                    # FocusedFilter(self.default_shell),
                 )
             )
             self.update_layout()
